@@ -1,0 +1,21 @@
+{
+  "window": {
+    "width": 320,
+    "height": 380,
+    "defaultMargin": 24,
+    "dragThresholdPx": 4,
+    "dragIntervalMs": 8,
+    "alwaysOnTop": true
+  },
+  "pet": {
+    "defaultState": "idle",
+    "doubleClickFeedback": "praise",
+    "doubleClickPraiseMs": 1400,
+    "doubleClickWindowMs": 320,
+    "doubleClickDistancePx": 6,
+    "hitAlphaThreshold": 24
+  },
+  "shortcuts": {
+    "panicQuit": "Ctrl+Shift+Q"
+  }
+}

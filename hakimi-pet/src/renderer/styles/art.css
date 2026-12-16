@@ -1,0 +1,291 @@
+/* ==========================================================================
+ * Hakimi 桌宠 · 矢量美术与状态动效（art 负责）
+ * 说明：
+ *  - 仅负责 #pet-vector 内 SVG 的命中规则、各状态动画与减少动效；窗口布局/光标/脉冲由 base.css 管。
+ *  - 动画只用 transform / opacity；按 #pet-root[data-state="..."] 限定，避免状态间串扰。
+ *  - 命中：SVG 根与装饰(星屑/气泡/爱心/符号/文字线/阴影) 一律 pointer-events:none；
+ *          仅角色主体 <g data-hit="body"> 恢复为 auto（其子元素继承 auto）。
+ *  - 待机呼吸为整体轻柔 translateY + scale（≈1.2%，4.2s）；其余状态各有轻微生动感。
+ * ========================================================================== */
+
+/* ---------- 尺寸与命中规则 ---------- */
+#pet-vector svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+#pet-vector svg [data-hit] {
+  pointer-events: auto;
+}
+
+/* 装饰（含阴影、星屑、气泡、爱心、符号、音符、刻线）永不吃鼠标 */
+#pet-vector svg .hk-decor,
+#pet-vector svg .hk-decor * {
+  pointer-events: none;
+}
+
+/* 根变换基准：底部中心，呼吸/弹跳不漂移 */
+#pet-root .pet-svg {
+  transform-origin: 50% 92%;
+  will-change: transform;
+  transform-box: view-box;
+}
+
+/* ---------- 通用：延迟相位（各装饰错峰） ---------- */
+#pet-root .hk-d1 { animation-delay: -0.35s; }
+#pet-root .hk-d2 { animation-delay: -1.05s; }
+#pet-root .hk-d3 { animation-delay: -1.75s; }
+#pet-root .hk-d4 { animation-delay: -2.45s; }
+
+/* ==========================================================================
+ * 1) idle 待机：柔和呼吸 + 轻摆尾 + 微弱星光
+ * ========================================================================== */
+@keyframes hk-breathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2px) scale(1.012); }
+}
+#pet-root[data-state="idle"] .pet-svg {
+  animation: hk-breathe 4.2s ease-in-out infinite;
+}
+
+@keyframes hk-ahoge-sway {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3.5deg); }
+}
+#pet-root .hk-ahoge {
+  transform-box: fill-box;
+  transform-origin: 22% 94%;
+  animation: hk-ahoge-sway 3.6s ease-in-out infinite;
+}
+
+@keyframes hk-tail-sway {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2.4deg); }
+}
+#pet-root .hk-tail {
+  transform-box: fill-box;
+  transform-origin: 8% 80%;
+  animation: hk-tail-sway 4.8s ease-in-out infinite;
+}
+
+@keyframes hk-twinkle {
+  0%, 100% { opacity: 0.55; transform: scale(0.86) rotate(-6deg); }
+  50% { opacity: 1; transform: scale(1.08) rotate(6deg); }
+}
+#pet-root .hk-sparkle {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: hk-twinkle 3.2s ease-in-out infinite;
+}
+
+/* 胸针 / 发饰的轻微星闪 */
+@keyframes hk-ornament-glow {
+  0%, 100% { opacity: 0.86; transform: scale(0.98); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+#pet-root .hk-ornament {
+  transform-box: fill-box;
+  transform-origin: 62% 34%;
+  animation: hk-ornament-glow 3.4s ease-in-out infinite;
+}
+
+/* ==========================================================================
+ * 2) chatting 思考回话：轻浮动 + 泡泡呼吸 + 思考点跳动
+ * ========================================================================== */
+@keyframes hk-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.6px); }
+}
+#pet-root[data-state="chatting"] .pet-svg {
+  animation: hk-float 4.8s ease-in-out infinite;
+}
+
+@keyframes hk-bubble-bob {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-3px) rotate(1deg); }
+}
+#pet-root .hk-bubble,
+#pet-root .hk-bubble-trail {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: hk-bubble-bob 2.8s ease-in-out infinite;
+}
+
+@keyframes hk-dot {
+  0%, 100% { opacity: 0.35; transform: scale(0.72); }
+  50% { opacity: 1; transform: scale(1.14); }
+}
+#pet-root .hk-think-dot {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: hk-dot 1.25s ease-in-out infinite;
+}
+
+/* ==========================================================================
+ * 3) focus 监督专注：微微浮动 + 教鞭星光脉动 + 认真刻线闪烁
+ * ========================================================================== */
+#pet-root[data-state="focus"] .pet-svg {
+  animation: hk-float 5.6s ease-in-out infinite;
+}
+
+@keyframes hk-wand-pulse {
+  0%, 100% { transform: scale(0.93); opacity: 0.86; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+#pet-root .hk-wand-star {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: hk-wand-pulse 1.5s ease-in-out infinite;
+}
+#pet-root[data-state="focus"] .hk-tail {
+  animation-duration: 5.8s;
+}
+
+@keyframes hk-dash {
+  0% { opacity: 0.32; transform: translateX(-1.6px); }
+  100% { opacity: 1; transform: translateX(1.6px); }
+}
+#pet-root .hk-focus-line {
+  transform-box: fill-box;
+  animation: hk-dash 1.15s ease-in-out infinite alternate;
+}
+
+/* ==========================================================================
+ * 4) praise 开心夸夸：轻快弹跳 + 爱心上浮 + 尾巴欢快摇摆
+ * ========================================================================== */
+@keyframes hk-bounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-4px) scale(1.015); }
+  65% { transform: translateY(-1px) scale(1.004); }
+}
+#pet-root[data-state="praise"] .pet-svg {
+  animation: hk-bounce 1.05s ease-in-out infinite;
+}
+
+@keyframes hk-heart-rise {
+  0% { opacity: 0; transform: translateY(6px) scale(0.8); }
+  28% { opacity: 1; }
+  62% { opacity: 1; transform: translateY(-4px) scale(1.03); }
+  100% { opacity: 0; transform: translateY(-14px) scale(1.08); }
+}
+#pet-root .hk-heart {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: hk-heart-rise 2.2s ease-in-out infinite;
+}
+
+@keyframes hk-tail-wag {
+  0% { transform: rotate(-5deg); }
+  100% { transform: rotate(3.5deg); }
+}
+#pet-root[data-state="praise"] .hk-tail {
+  animation: hk-tail-wag 0.85s ease-in-out infinite alternate;
+}
+
+/* ==========================================================================
+ * 5) hiss 炸毛哈气：轻微抖动 + 怒气符号脉动 + !! 抖动 + 炸毛尾颤动
+ * ========================================================================== */
+@keyframes hk-shake {
+  0% { transform: translateX(-1.3px); }
+  100% { transform: translateX(1.3px); }
+}
+#pet-root[data-state="hiss"] .pet-svg {
+  animation: hk-shake 0.28s ease-in-out infinite alternate;
+}
+
+@keyframes hk-anger {
+  0%, 100% { transform: scale(0.9); opacity: 0.82; }
+  50% { transform: scale(1.14); opacity: 1; }
+}
+#pet-root .hk-anger {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: hk-anger 0.55s ease-in-out infinite;
+}
+
+@keyframes hk-bang-jit {
+  0%, 100% { transform: translateY(0) rotate(-3.5deg); opacity: 0.85; }
+  50% { transform: translateY(-2px) rotate(3.5deg); opacity: 1; }
+}
+#pet-root .hk-bang {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: hk-bang-jit 0.72s ease-in-out infinite;
+}
+
+@keyframes hk-tail-bristle {
+  0% { transform: rotate(-3deg) translateY(0); }
+  100% { transform: rotate(3deg) translateY(-1.2px); }
+}
+#pet-root[data-state="hiss"] .hk-tail {
+  animation: hk-tail-bristle 0.32s ease-in-out infinite alternate;
+}
+
+/* ==========================================================================
+ * 6) remind 闹钟提醒：小颠 + 闹钟摇晃 + 铃铛急响 + 音符上浮 + 提醒弧线脉冲
+ * ========================================================================== */
+@keyframes hk-nudge {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.4px); }
+}
+#pet-root[data-state="remind"] .pet-svg {
+  animation: hk-nudge 1.5s ease-in-out infinite;
+}
+
+@keyframes hk-clock-wiggle {
+  0%, 100% { transform: rotate(-4.5deg); }
+  50% { transform: rotate(4.5deg); }
+}
+#pet-root .hk-clock {
+  transform-box: fill-box;
+  transform-origin: 50% 52%;
+  animation: hk-clock-wiggle 0.52s ease-in-out infinite;
+}
+
+@keyframes hk-bell-ring {
+  0%, 100% { transform: rotate(-11deg); }
+  50% { transform: rotate(11deg); }
+}
+#pet-root .hk-bell {
+  transform-box: fill-box;
+  transform-origin: 42% 12%;
+  animation: hk-bell-ring 0.34s ease-in-out infinite;
+}
+#pet-root[data-state="remind"] .hk-tail {
+  animation: hk-tail-wag 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes hk-arc-pulse {
+  0% { opacity: 0.22; transform: translateX(-2px); }
+  100% { opacity: 1; transform: translateX(1.4px); }
+}
+#pet-root .hk-arc {
+  transform-box: fill-box;
+  animation: hk-arc-pulse 0.68s ease-in-out infinite alternate;
+}
+
+@keyframes hk-note-float {
+  0%, 100% { transform: translateY(2px); opacity: 0.72; }
+  50% { transform: translateY(-3px); opacity: 1; }
+}
+#pet-root .hk-note {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: hk-note-float 1.5s ease-in-out infinite;
+}
+
+/* ==========================================================================
+ * 减少动效：全部关闭（保留静态姿态与命中区域）
+ * ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  #pet-root .pet-svg,
+  #pet-root .pet-svg *,
+  #pet-root .hk-decor,
+  #pet-root .hk-decor * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

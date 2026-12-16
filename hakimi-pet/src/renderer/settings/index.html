@@ -1,0 +1,1064 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hakimi 桌宠 · 基础设置</title>
+    <link rel="stylesheet" href="./settings.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="hero">
+        <div class="hero-badge" aria-hidden="true">
+          <img class="hero-avatar-img" id="hero-avatar-img" src="../assets/app-icon.png" alt="" width="52" height="52" />
+        </div>
+        <div class="hero-text">
+          <p class="eyebrow">HAKIMI PET · SETTINGS</p>
+          <h1>基础设置</h1>
+          <p class="subtitle" id="app-meta">Hakimi 桌宠</p>
+        </div>
+        <span class="state-chip" id="pet-state-chip" hidden>待机 · 显示中</span>
+      </header>
+
+      <div id="bridge-warning" class="banner" role="alert" hidden>
+        无法连接到桌宠主进程，当前页面仅作展示，设置暂时不可修改。请从系统托盘重新打开设置窗口。
+      </div>
+
+      <nav class="settings-tabs" id="settings-tabs" role="tablist" aria-label="设置分类导航">
+        <button type="button" class="settings-tab-btn is-active" role="tab" id="settings-tab-appearance" data-tab="appearance" aria-selected="true" aria-controls="tab-appearance" tabindex="0">🎨 外观与素材</button>
+        <button type="button" class="settings-tab-btn" role="tab" id="settings-tab-brain" data-tab="brain" aria-selected="false" aria-controls="tab-brain" tabindex="-1">🧠 大脑与人设</button>
+        <button type="button" class="settings-tab-btn" role="tab" id="settings-tab-memory" data-tab="memory" aria-selected="false" aria-controls="tab-memory" tabindex="-1">📚 记忆与学习</button>
+        <button type="button" class="settings-tab-btn" role="tab" id="settings-tab-guard" data-tab="guard" aria-selected="false" aria-controls="tab-guard" tabindex="-1">🛡️ 防摸鱼与文件夹</button>
+        <button type="button" class="settings-tab-btn" role="tab" id="settings-tab-alarm" data-tab="alarm" aria-selected="false" aria-controls="tab-alarm" tabindex="-1">⏰ 闹钟与免打扰</button>
+        <button type="button" class="settings-tab-btn" role="tab" id="settings-tab-transfer" data-tab="transfer" aria-selected="false" aria-controls="tab-transfer" tabindex="-1">💾 导入与导出</button>
+      </nav>
+
+          <main class="content">
+
+        <div class="tab-panel is-active" id="tab-appearance" role="tabpanel" data-tab-panel="appearance" aria-labelledby="settings-tab-appearance">
+          <section class="card" aria-labelledby="card-behavior-title">
+          <div class="card-head">
+            <h2 id="card-behavior-title">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 3l1.9 4.1 4.4.6-3.2 3.1.8 4.4L12 13.1l-3.9 2.1.8-4.4L5.7 7.7l4.4-.6L12 3z" />
+                <path d="M5 20h14" />
+              </svg>
+              行为与外观
+            </h2>
+            <span class="card-tag">即时生效</span>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                <path d="M12 19V5" />
+                <path d="M6 11l6-6 6 6" />
+                <path d="M5 21h14" />
+              </svg>
+            </div>
+            <div class="setting-text">
+              <label class="setting-title" for="toggle-always-on-top">窗口置顶</label>
+              <p class="setting-desc" id="desc-always-on-top">让桌宠始终显示在其他窗口之上</p>
+            </div>
+            <label class="switch" for="toggle-always-on-top">
+              <input
+                type="checkbox"
+                id="toggle-always-on-top"
+                class="switch-input"
+                role="switch"
+                aria-describedby="desc-always-on-top"
+              />
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+
+          <div class="divider" aria-hidden="true"></div>
+
+          <div class="setting-row">
+            <div class="setting-icon is-pink" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                <circle cx="12" cy="12" r="8.2" />
+                <circle cx="12" cy="12" r="3.4" />
+                <path d="M12 3.8v2.4M12 17.8v2.4M3.8 12h2.4M17.8 12h2.4" />
+              </svg>
+            </div>
+            <div class="setting-text">
+              <label class="setting-title" for="toggle-study-mode">学习监督模式</label>
+              <p class="setting-desc" id="desc-study-mode">开启后桌宠进入监督专注状态</p>
+            </div>
+            <label class="switch" for="toggle-study-mode">
+              <input
+                type="checkbox"
+                id="toggle-study-mode"
+                class="switch-input"
+                role="switch"
+                aria-describedby="desc-study-mode"
+              />
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+
+          <p class="status" id="status" role="status" aria-live="polite"></p>
+        </section>
+          <section class="card" aria-labelledby="card-size-title">
+          <div class="card-head">
+            <h2 id="card-size-title">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4 9V5a1 1 0 0 1 1-1h4" />
+                <path d="M20 15v4a1 1 0 0 1-1 1h-4" />
+                <rect x="8" y="8" width="8" height="8" rx="1.6" />
+              </svg>
+              桌宠大小
+            </h2>
+            <span class="card-tag">即时生效</span>
+          </div>
+
+          <div class="size-presets" role="group" aria-label="快捷档位">
+            <button type="button" class="size-preset is-active" data-scale="0.75" id="size-preset-small" aria-pressed="true">
+              <span class="size-preset-name">小（默认）</span>
+              <span class="size-preset-pct">75%</span>
+            </button>
+            <button type="button" class="size-preset" data-scale="1" id="size-preset-medium" aria-pressed="false">
+              <span class="size-preset-name">中</span>
+              <span class="size-preset-pct">100%</span>
+            </button>
+            <button type="button" class="size-preset" data-scale="1.25" id="size-preset-large" aria-pressed="false">
+              <span class="size-preset-name">大</span>
+              <span class="size-preset-pct">125%</span>
+            </button>
+          </div>
+
+          <div class="size-slider-row">
+            <label class="size-slider-label" for="pet-scale-range">自由调节</label>
+            <input
+              type="range"
+              id="pet-scale-range"
+              class="size-range"
+              min="50"
+              max="150"
+              step="5"
+              value="75"
+              aria-label="桌宠大小百分比"
+            />
+            <output class="size-value" id="pet-scale-value" for="pet-scale-range">75%</output>
+          </div>
+          <p class="setting-desc size-hint" id="desc-pet-scale">默认 75%（小），支持 50% ~ 150%；点击档位或拖动滑块即时生效并自动保存到本地。</p>
+        </section>
+          <section class="card" aria-labelledby="card-shortcut-title">
+          <div class="card-head">
+            <h2 id="card-shortcut-title">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
+              </svg>
+              退出快捷键
+            </h2>
+            <span class="card-tag is-gold">随时可用</span>
+          </div>
+          <div class="shortcut-row">
+            <div class="keys" id="shortcut-keys" aria-label="Ctrl Shift Q">
+              <kbd>Ctrl</kbd>
+              <span class="key-plus" aria-hidden="true">+</span>
+              <kbd>Shift</kbd>
+              <span class="key-plus" aria-hidden="true">+</span>
+              <kbd>Q</kbd>
+            </div>
+            <div class="shortcut-text">
+              <p class="shortcut-label" id="shortcut-label">Ctrl+Shift+Q 退出快捷键</p>
+              <p class="setting-desc" id="shortcut-desc">任何时候按下都会保存位置并立即退出桌宠</p>
+            </div>
+          </div>
+        </section>
+          <section class="card" aria-labelledby="card-custom-assets-title" id="card-custom-assets">
+          <div class="card-head">
+            <h2 id="card-custom-assets-title">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                <circle cx="8.5" cy="9.5" r="1.6" />
+                <path d="M21 16l-5-5-7 7" />
+              </svg>
+              个性化素材定制
+            </h2>
+            <span class="card-tag is-gold">本机专属 · 分享自动还原</span>
+          </div>
+          <p class="ai-hint">自定义立绘、头像与音效仅保存在本机 data/custom-assets/，不会改动出厂默认皮肤；立绘支持 png/jpg/jpeg/webp/gif（≤10MB），头像 ≤5MB，音效支持 mp3/wav/ogg/m4a（≤10MB）。</p>
+          <div class="custom-asset-group">
+            <h3 class="custom-asset-group-title">六态立绘</h3>
+            <ul id="custom-asset-list" class="custom-asset-list" aria-label="六态立绘自定义列表">
+              <li class="custom-asset-row" data-slot="skin:idle">
+                <div class="custom-asset-info">
+                  <span class="custom-asset-name">待机立绘</span>
+                  <span class="custom-asset-state" id="custom-state-skin-idle">默认</span>
+                </div>
+                <div class="custom-asset-actions">
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-choose-btn" data-slot="skin:idle">自定义</button>
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-reset-btn" data-slot="skin:idle">恢复默认</button>
+                </div>
+              </li>
+              <li class="custom-asset-row" data-slot="skin:chatting">
+                <div class="custom-asset-info">
+                  <span class="custom-asset-name">回话立绘</span>
+                  <span class="custom-asset-state" id="custom-state-skin-chatting">默认</span>
+                </div>
+                <div class="custom-asset-actions">
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-choose-btn" data-slot="skin:chatting">自定义</button>
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-reset-btn" data-slot="skin:chatting">恢复默认</button>
+                </div>
+              </li>
+              <li class="custom-asset-row" data-slot="skin:focus">
+                <div class="custom-asset-info">
+                  <span class="custom-asset-name">专注立绘</span>
+                  <span class="custom-asset-state" id="custom-state-skin-focus">默认</span>
+                </div>
+                <div class="custom-asset-actions">
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-choose-btn" data-slot="skin:focus">自定义</button>
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-reset-btn" data-slot="skin:focus">恢复默认</button>
+                </div>
+              </li>
+              <li class="custom-asset-row" data-slot="skin:praise">
+                <div class="custom-asset-info">
+                  <span class="custom-asset-name">夸夸立绘</span>
+                  <span class="custom-asset-state" id="custom-state-skin-praise">默认</span>
+                </div>
+                <div class="custom-asset-actions">
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-choose-btn" data-slot="skin:praise">自定义</button>
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-reset-btn" data-slot="skin:praise">恢复默认</button>
+                </div>
+              </li>
+              <li class="custom-asset-row" data-slot="skin:hiss">
+                <div class="custom-asset-info">
+                  <span class="custom-asset-name">炸毛立绘</span>
+                  <span class="custom-asset-state" id="custom-state-skin-hiss">默认</span>
+                </div>
+                <div class="custom-asset-actions">
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-choose-btn" data-slot="skin:hiss">自定义</button>
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-reset-btn" data-slot="skin:hiss">恢复默认</button>
+                </div>
+              </li>
+              <li class="custom-asset-row" data-slot="skin:remind">
+                <div class="custom-asset-info">
+                  <span class="custom-asset-name">提醒立绘</span>
+                  <span class="custom-asset-state" id="custom-state-skin-remind">默认</span>
+                </div>
+                <div class="custom-asset-actions">
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-choose-btn" data-slot="skin:remind">自定义</button>
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-reset-btn" data-slot="skin:remind">恢复默认</button>
+                </div>
+              </li>
+            </ul>
+          </div>
+          <div class="custom-asset-group">
+            <h3 class="custom-asset-group-title">聊天窗 / 设置页头像</h3>
+            <ul class="custom-asset-list" aria-label="头像自定义">
+              <li class="custom-asset-row" data-slot="avatar">
+                <div class="custom-asset-info">
+                  <span class="custom-asset-name">基米奈头像</span>
+                  <span class="custom-asset-state" id="custom-state-avatar">默认</span>
+                </div>
+                <div class="custom-asset-actions">
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-choose-btn" data-slot="avatar">自定义</button>
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-reset-btn" data-slot="avatar">恢复默认</button>
+                </div>
+              </li>
+            </ul>
+          </div>
+          <div class="custom-asset-group">
+            <h3 class="custom-asset-group-title">提示音效</h3>
+            <ul class="custom-asset-list" aria-label="音效自定义">
+              <li class="custom-asset-row" data-slot="sound:hiss">
+                <div class="custom-asset-info">
+                  <span class="custom-asset-name">哈气警报音</span>
+                  <span class="custom-asset-state" id="custom-state-sound-hiss">默认合成音</span>
+                </div>
+                <div class="custom-asset-actions">
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-choose-btn" data-slot="sound:hiss">自定义</button>
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-reset-btn" data-slot="sound:hiss">恢复默认</button>
+                </div>
+              </li>
+              <li class="custom-asset-row" data-slot="sound:alarm">
+                <div class="custom-asset-info">
+                  <span class="custom-asset-name">闹钟提醒音</span>
+                  <span class="custom-asset-state" id="custom-state-sound-alarm">默认合成音</span>
+                </div>
+                <div class="custom-asset-actions">
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-choose-btn" data-slot="sound:alarm">自定义</button>
+                  <button type="button" class="ai-btn ai-btn-secondary custom-asset-reset-btn" data-slot="sound:alarm">恢复默认</button>
+                </div>
+              </li>
+            </ul>
+            <div class="ai-actions custom-preview-actions">
+              <button type="button" id="custom-hiss-preview-btn" class="ai-btn ai-btn-secondary custom-preview-btn">🔊 试听哈气音效</button>
+              <button type="button" id="custom-alarm-preview-btn" class="ai-btn ai-btn-secondary custom-preview-btn">🔊 试听闹钟音效</button>
+            </div>
+          </div>
+          <div class="ai-actions">
+            <button type="button" id="custom-reset-all-btn" class="ai-btn ai-btn-danger">全部恢复默认</button>
+          </div>
+          <p class="status" id="custom-assets-status" role="status" aria-live="polite"></p>
+        </section>
+        </div>
+        <div class="tab-panel" id="tab-brain" role="tabpanel" data-tab-panel="brain" aria-labelledby="settings-tab-brain" hidden>
+          <section class="card" aria-labelledby="card-ai-title">
+          <div class="card-head">
+            <h2 id="card-ai-title">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 4.5a3.5 3.5 0 0 0-3.5 3.5v1.2a2.8 2.8 0 0 0 0 5.6V16a3.5 3.5 0 0 0 7 0v-1.2a2.8 2.8 0 0 0 0-5.6V8A3.5 3.5 0 0 0 12 4.5z" />
+                <path d="M12 4.5V2.8M9.6 5.1L8.8 3.6M14.4 5.1l.8-1.5" />
+                <circle cx="10.3" cy="11.4" r="0.9" fill="currentColor" stroke="none" />
+                <circle cx="13.7" cy="11.4" r="0.9" fill="currentColor" stroke="none" />
+                <path d="M10.6 15.2c.4.5.9.7 1.4.7s1-.2 1.4-.7" />
+              </svg>
+              AI 大脑配置
+            </h2>
+            <span class="card-tag">主进程直连</span>
+          </div>
+
+          <div class="ai-form">
+            <div class="ai-profiles" id="ai-profiles-bar" role="group" aria-label="配置方案管理">
+              <div class="ai-profiles-head">
+                <span class="ai-profiles-title">配置方案管理</span>
+                <span class="ai-profiles-sub">保存多套接口与模型配置，随时切换</span>
+              </div>
+              <div class="ai-profiles-row ai-profiles-pick">
+                <select id="ai-profile-select" class="ai-input ai-select" aria-label="已存配置方案"></select>
+                <input
+                  type="text"
+                  id="ai-profile-name"
+                  class="ai-input"
+                  maxlength="40"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="方案备注名，如 DeepSeek 主用"
+                  aria-label="方案备注名"
+                />
+              </div>
+              <div class="ai-profiles-row ai-profiles-actions">
+                <button type="button" id="ai-profile-new-btn" class="ai-btn ai-btn-secondary">新建方案</button>
+                <button type="button" id="ai-profile-save-btn" class="ai-btn ai-btn-primary">保存配置</button>
+                <button type="button" id="ai-profile-delete-btn" class="ai-btn ai-btn-danger">删除方案</button>
+              </div>
+              <p id="ai-profile-hint" class="ai-hint">切换方案即时生效；修改备注名或参数后点「保存配置」。</p>
+            </div>
+
+            <div class="ai-field">
+              <label class="ai-label" for="ai-preset">服务预设</label>
+              <select id="ai-preset" class="ai-input ai-select" aria-describedby="ai-preset-hint">
+                <option value="custom">自定义接口（手动填写）</option>
+              </select>
+              <p id="ai-preset-hint" class="ai-hint">请选择服务预设，或在下方手动填写接口地址与模型。</p>
+            </div>
+
+            <div class="ai-field">
+              <label class="ai-label" for="ai-base-url">接口地址（Base URL）</label>
+              <input
+                type="url"
+                id="ai-base-url"
+                class="ai-input"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="例如 https://api.deepseek.com/v1"
+              />
+              <p class="ai-hint">兼容 OpenAI Chat Completions 格式的服务，通常以 /v1 结尾</p>
+            </div>
+
+            <div class="ai-field">
+              <label class="ai-label" for="ai-api-key">API Key</label>
+              <div class="ai-key-wrap">
+                <input
+                  type="password"
+                  id="ai-api-key"
+                  class="ai-input ai-key-input"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="粘贴你的 API Key（本地预设可留空）"
+                />
+                <button
+                  type="button"
+                  id="ai-api-key-toggle"
+                  class="ai-eye-btn"
+                  aria-label="显示 API Key"
+                  aria-pressed="false"
+                  aria-controls="ai-api-key"
+                >
+                  <svg class="ai-eye-icon ai-eye-show" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" />
+                    <circle cx="12" cy="12" r="2.8" />
+                  </svg>
+                  <svg class="ai-eye-icon ai-eye-hide" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M3 3l18 18" />
+                    <path d="M10.6 6.1c.5-.1.9-.1 1.4-.1 6 0 9.5 6 9.5 6a17.4 17.4 0 0 1-3 3.8" />
+                    <path d="M6.3 6.9A17.2 17.2 0 0 0 2.5 12s3.5 6.5 9.5 6.5c1.7 0 3.2-.5 4.5-1.1" />
+                    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="ai-field">
+              <label class="ai-label" for="ai-chat-model">聊天模型名称</label>
+              <input
+                type="text"
+                id="ai-chat-model"
+                class="ai-input"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="例如 deepseek-chat"
+              />
+            </div>
+
+            <div class="ai-field">
+              <label class="ai-label" for="ai-reasoning-effort">思考速度</label>
+              <select id="ai-reasoning-effort" class="ai-input ai-select" aria-describedby="ai-reasoning-effort-hint">
+                <option value="low">快速响应 (low)</option>
+                <option value="medium">均衡 (medium)</option>
+                <option value="default">模型默认 (不指定)</option>
+              </select>
+              <p id="ai-reasoning-effort-hint" class="ai-hint">快速响应更快出正文；若接口服务端不支持该档位会自动回退兼容。</p>
+            </div>
+
+            <label class="ai-vision-toggle" for="ai-vision-separate">
+              <input type="checkbox" id="ai-vision-separate" class="ai-checkbox" />
+              <span>识图模型单独配置（看屏幕识图用）</span>
+            </label>
+
+            <div id="ai-vision-panel" class="ai-vision-panel" hidden>
+              <div class="ai-field">
+                <label class="ai-label" for="ai-vision-base-url">识图接口地址</label>
+                <input
+                  type="url"
+                  id="ai-vision-base-url"
+                  class="ai-input"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="留空则沿用聊天模型接口地址"
+                />
+              </div>
+
+              <div class="ai-field">
+                <label class="ai-label" for="ai-vision-api-key">识图 API Key</label>
+                <div class="ai-key-wrap">
+                  <input
+                    type="password"
+                    id="ai-vision-api-key"
+                    class="ai-input ai-key-input"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="留空则沿用聊天模型 API Key"
+                  />
+                  <button
+                    type="button"
+                    id="ai-vision-api-key-toggle"
+                    class="ai-eye-btn"
+                    aria-label="显示识图 API Key"
+                    aria-pressed="false"
+                    aria-controls="ai-vision-api-key"
+                  >
+                    <svg class="ai-eye-icon ai-eye-show" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                      <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" />
+                      <circle cx="12" cy="12" r="2.8" />
+                    </svg>
+                    <svg class="ai-eye-icon ai-eye-hide" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                      <path d="M3 3l18 18" />
+                      <path d="M10.6 6.1c.5-.1.9-.1 1.4-.1 6 0 9.5 6 9.5 6a17.4 17.4 0 0 1-3 3.8" />
+                      <path d="M6.3 6.9A17.2 17.2 0 0 0 2.5 12s3.5 6.5 9.5 6.5c1.7 0 3.2-.5 4.5-1.1" />
+                      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="ai-field">
+                <label class="ai-label" for="ai-vision-model">识图模型名称</label>
+                <input
+                  type="text"
+                  id="ai-vision-model"
+                  class="ai-input"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="识图模型名，留空沿用聊天模型"
+                />
+              </div>
+            </div>
+
+            <div class="ai-actions">
+              <button type="button" id="ai-test-btn" class="ai-btn ai-btn-secondary">测试连接</button>
+              <button type="button" id="ai-fetch-models-btn" class="ai-btn ai-btn-secondary">获取模型</button>
+              <button type="button" id="ai-save-btn" class="ai-btn ai-btn-primary">保存配置</button>
+            </div>
+            <p class="status ai-status" id="ai-status" role="status" aria-live="polite"></p>
+            <div id="ai-models-panel" class="ai-models-panel" hidden></div>
+            <p class="ai-hint ai-note">配置仅保存在本机 data/ai-config.json，不会写入出厂默认配置；「测试连接」会按当前表单内容（无需先保存）向所填接口发送一次最小请求；本地预设留空密钥不会报错，密钥只保存在本机。</p>
+          </div>
+        </section>
+          <section class="card" aria-labelledby="card-persona-title" id="card-persona">
+          <div class="card-head">
+            <h2 id="card-persona-title">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 3.6c-2.6 0-4.2 1.9-4.2 4.5 0 1.4.5 2.4 1.3 3.2-.5.8-1.5 1.4-2.6 1.9 2 .7 3.7.9 5.5.9s3.5-.2 5.5-.9c-1.1-.5-2.1-1.1-2.6-1.9.8-.8 1.3-1.8 1.3-3.2 0-2.6-1.6-4.5-4.2-4.5z" />
+                <path d="M9.4 15.6c.7.8 1.6 1.2 2.6 1.2s1.9-.4 2.6-1.2" />
+                <path d="M8.5 21h7" />
+              </svg>
+              双人设与系统提示词
+            </h2>
+            <span class="card-tag is-gold">下一条消息生效</span>
+          </div>
+
+          <div class="persona-form">
+            <div class="persona-head">
+              <label class="ai-label" for="persona-text">基米奈的人设与系统提示词（猫娘）</label>
+              <span class="persona-count" id="persona-count">0 / 8000 字</span>
+            </div>
+            <textarea
+              id="persona-text"
+              class="persona-textarea"
+              rows="6"
+              maxlength="8000"
+              spellcheck="false"
+              placeholder="在这里写上你希望基米奈成为的样子…"
+            ></textarea>
+            <div class="ai-actions">
+              <button type="button" id="persona-import-btn" class="ai-btn ai-btn-secondary">📂 由文件导入</button>
+              <button type="button" id="persona-save-btn" class="ai-btn ai-btn-primary">保存猫娘人设</button>
+              <button type="button" id="persona-reset-btn" class="ai-btn ai-btn-secondary">恢复默认</button>
+            </div>
+            <p class="ai-hint">支持 .txt / .md / .json（含 SillyTavern 角色卡）导入：导入成功只填入编辑框供你预览修改，点击「保存猫娘人设」后才正式落盘生效。</p>
+            <p class="status persona-status" id="persona-status" role="status" aria-live="polite"></p>
+          </div>
+
+          <div class="persona-form persona-user-form">
+            <div class="persona-head">
+              <label class="ai-label" for="user-persona-text">主人（User）的设定</label>
+              <span class="persona-count" id="user-persona-count">0 / 4000 字</span>
+            </div>
+            <textarea
+              id="user-persona-text"
+              class="persona-textarea"
+              rows="4"
+              maxlength="4000"
+              spellcheck="false"
+              placeholder="例如：我是大二学生，最近在准备高数期中，喜欢被温柔督促…"
+            ></textarea>
+            <div class="ai-actions">
+              <button type="button" id="user-persona-import-btn" class="ai-btn ai-btn-secondary">📂 由文件导入</button>
+              <button type="button" id="user-persona-save-btn" class="ai-btn ai-btn-primary">保存主人设定</button>
+              <button type="button" id="user-persona-reset-btn" class="ai-btn ai-btn-secondary">清空主人设定</button>
+            </div>
+            <p class="ai-hint">非空时会在系统提示词中猫娘人设之后附加「【关于主人（User）的设定】」；留空则不追加任何多余文字。同样支持 .txt / .md / .json 导入预览，保存后才生效。</p>
+            <p class="status persona-status" id="user-persona-status" role="status" aria-live="polite"></p>
+          </div>
+        </section>
+        </div>
+        <div class="tab-panel" id="tab-memory" role="tabpanel" data-tab-panel="memory" aria-labelledby="settings-tab-memory" hidden>
+          <section class="card" aria-labelledby="card-memory-title">
+          <div class="card-head">
+            <h2 id="card-memory-title">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M5 4.5h11a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2V4.5z" />
+                <path d="M5 16.5h13" />
+                <path d="M9 8.5h5M9 12h3.5" />
+              </svg>
+              可视化双栏记忆本
+            </h2>
+            <span class="card-tag">需手动批准</span>
+          </div>
+
+          <div class="memory-top">
+            <div class="memory-toggle-row">
+              <div class="setting-text">
+                <label class="setting-title memory-switch-label" for="memory-enabled">开启长期记忆</label>
+                <p class="setting-desc" id="desc-memory-enabled">开启后聊天会自然记得你，关闭后不再读写记忆本</p>
+              </div>
+              <label class="switch" for="memory-enabled">
+                <input
+                  type="checkbox"
+                  id="memory-enabled"
+                  class="switch-input"
+                  role="switch"
+                  aria-describedby="desc-memory-enabled"
+                />
+                <span class="switch-track" aria-hidden="true"></span>
+              </label>
+            </div>
+
+            <div class="memory-meter-row">
+              <span id="memory-count" class="memory-count">0 / 2000 字</span>
+              <label class="memory-max-label" for="memory-max-chars">警戒线</label>
+              <input
+                type="number"
+                id="memory-max-chars"
+                class="ai-input memory-max-input"
+                min="500"
+                max="10000"
+                step="100"
+                value="2000"
+                inputmode="numeric"
+                aria-label="记忆本字数警戒线"
+              />
+              <button type="button" id="memory-max-save-btn" class="ai-btn ai-btn-secondary memory-max-save">保存警戒线</button>
+            </div>
+          </div>
+
+          <div class="memory-columns">
+            <section class="memory-col" aria-labelledby="memory-notes-title">
+              <div class="memory-col-head">
+                <h3 id="memory-notes-title" class="memory-col-title">重要备忘栏</h3>
+                <span class="memory-col-sub">长期保留的重点</span>
+              </div>
+              <div id="memory-notes-list" class="memory-list"></div>
+              <div class="memory-add-row">
+                <input
+                  type="text"
+                  id="memory-notes-input"
+                  class="ai-input memory-add-input"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="例如：周三下午有组会"
+                  aria-label="重要备忘内容"
+                />
+                <button type="button" id="memory-notes-add" class="ai-btn ai-btn-secondary memory-add-btn">添加到重要备忘</button>
+              </div>
+            </section>
+
+            <section class="memory-col" aria-labelledby="memory-logs-title">
+              <div class="memory-col-head">
+                <h3 id="memory-logs-title" class="memory-col-title">短期记忆栏</h3>
+                <span class="memory-col-sub">近期聊天、近况、临时安排与学习表现</span>
+              </div>
+              <div id="memory-logs-list" class="memory-list"></div>
+              <div class="memory-add-row">
+                <input
+                  type="text"
+                  id="memory-logs-input"
+                  class="ai-input memory-add-input"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="例如：明天下午有组会，最近在复习高数第三章"
+                  aria-label="短期记忆内容"
+                />
+                <button type="button" id="memory-logs-add" class="ai-btn ai-btn-secondary memory-add-btn">添加短期记忆</button>
+              </div>
+              <p class="ai-hint">短期记忆栏记录近期日常聊天、近况状态、临时安排与学习表现，不止限于学习。</p>
+            </section>
+          </div>
+
+          <div class="memory-ops">
+            <button type="button" id="memory-draft-btn" class="ai-btn ai-btn-secondary">生成浓缩瘦身草稿</button>
+            <span class="memory-ops-hint">先审阅新旧对照，批准后才会替换原记忆</span>
+          </div>
+
+          <p class="status memory-status" id="memory-status" role="status" aria-live="polite"></p>
+
+          <section id="memory-draft-panel" class="memory-draft-panel" hidden aria-labelledby="memory-draft-title">
+            <div class="memory-draft-head">
+              <h3 id="memory-draft-title" class="memory-draft-title">待审阅：浓缩瘦身草稿</h3>
+              <p id="memory-draft-meta" class="memory-draft-meta"></p>
+            </div>
+            <p class="memory-draft-note">新旧对照预览：左侧为旧版原文（标「原」），右侧为浓缩草稿（标「草稿」）；红色表示会被删除，绿色表示保留或合并后的内容。</p>
+            <div id="memory-draft-preview" class="memory-draft-preview"></div>
+            <div class="memory-draft-actions">
+              <button type="button" id="memory-approve-btn" class="ai-btn ai-btn-primary">批准替换</button>
+              <button type="button" id="memory-cancel-btn" class="ai-btn ai-btn-secondary">取消保留原版</button>
+            </div>
+          </section>
+
+          <p class="ai-hint ai-note">记忆本保存在本机 data/memory.json，人设保存在 data/persona.json；浓缩瘦身草稿只有在点击「批准替换」后才会替换原记忆。</p>
+        </section>
+          <section class="card" aria-labelledby="card-study-plan-title" id="card-study-plan">
+          <div class="card-head">
+            <h2 id="card-study-plan-title">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+                <path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5" />
+                <path d="M9 8h7M9 11.5h5" />
+              </svg>
+              学习计划设置
+            </h2>
+            <span class="card-tag">三段式督学</span>
+          </div>
+
+          <div class="sp-toolbar">
+            <button type="button" id="sp-undo-btn" class="ai-btn sp-undo-btn" disabled>↩️ 撤销</button>
+            <span id="sp-undo-hint" class="ai-hint sp-undo-hint">暂无可撤销的操作</span>
+          </div>
+
+          <div class="sg-grid">
+            <div class="sg-field">
+              <label class="ai-label" for="sp-overdue-minutes">超时骂人宽限（1~120 分钟）</label>
+              <input
+                type="number"
+                id="sp-overdue-minutes"
+                class="ai-input sg-input"
+                min="1"
+                max="120"
+                step="1"
+                value="15"
+                inputmode="numeric"
+              />
+              <p class="ai-hint">到点先轻柔提醒，超过宽限仍未完成才切「炸毛哈气」催你</p>
+            </div>
+          </div>
+          <div class="ai-actions">
+            <button type="button" id="sp-save-btn" class="ai-btn ai-btn-primary">保存学习计划设置</button>
+            <button type="button" id="sp-refresh-btn" class="ai-btn">刷新清单</button>
+          </div>
+
+          <div class="sp-add-form" role="group" aria-label="手动添加学习计划">
+            <input
+              type="text"
+              id="sp-add-title"
+              class="ai-input sp-add-title"
+              maxlength="80"
+              placeholder="任务标题，例如：背 50 个单词"
+              aria-label="新任务标题"
+            />
+            <input
+              type="time"
+              id="sp-add-time"
+              class="ai-input sp-add-time"
+              aria-label="可选截止时间（留空不设提醒）"
+            />
+            <button type="button" id="sp-add-btn" class="ai-btn ai-btn-primary">➕ 添加计划</button>
+          </div>
+          <p class="ai-hint">截止时间留空 = 不设提醒（只作为今日待办打卡项展示，不会触发到点催促或哈气）。</p>
+
+          <details id="sp-ai-extract" class="sp-ai-extract">
+            <summary class="sp-ai-extract-summary">✨ AI 智能提取计划</summary>
+            <div class="sp-ai-extract-body">
+              <textarea
+                id="sp-extract-text"
+                class="ai-input sp-extract-text"
+                rows="4"
+                maxlength="6000"
+                placeholder="把老师群通知、课程大纲或复习资料粘贴到这里，AI 会整理成今日学习计划…"
+                aria-label="粘贴要提取计划的文本"
+              ></textarea>
+              <div class="ai-actions">
+                <button type="button" id="sp-extract-file-btn" class="ai-btn">📂 从文件导入文本</button>
+                <button type="button" id="sp-extract-btn" class="ai-btn ai-btn-primary">✨ AI 提取到今日计划</button>
+                <button type="button" id="sp-extract-memory-btn" class="ai-btn">🧠 AI 扫描记忆库补全今日计划</button>
+              </div>
+              <p class="ai-hint">支持粘贴文本或导入 .txt / .md / .docx / .pdf；提取失败不会改动原计划，可随时点顶部「↩️ 撤销」回退。</p>
+            </div>
+          </details>
+
+          <div class="sp-list-head">
+            <span class="ai-label">今日学习计划清单（可勾选完成 / 修改 / 推迟 15 分钟）</span>
+          </div>
+          <ul id="sp-task-list" class="sp-task-list" aria-label="今日学习任务列表"></ul>
+          <p id="sp-empty" class="ai-hint sp-empty">当前没有进行中的学习计划。在聊天里说「开启学习模式，3点前学完高数，5点前背完单词」就会自动建立计划并开启学习监督。</p>
+          <div class="ai-actions">
+            <button type="button" id="sp-clear-btn" class="ai-btn ai-btn-danger">清空今日计划</button>
+          </div>
+          <p class="status" id="sp-status" role="status" aria-live="polite"></p>
+          <p class="ai-hint ai-note">到点未汇报会切「提醒」态并催你，超时仍未完成会切「炸毛」态；在聊天里说「高数学完了」可打卡、「单词再给我延迟20分钟」可商量延期；全部完成后自动关闭学习监督并把摘要写入短期记忆栏。</p>
+        </section>
+          <section class="card" aria-labelledby="card-study-archive-title" id="card-study-archive">
+          <div class="card-head">
+            <h2 id="card-study-archive-title">🏆 学习成就档案</h2>
+            <span class="card-tag">自动归档</span>
+          </div>
+          <div id="sp-archive-highlight" class="sp-archive-highlight">累计完成 0 项 · 按时率 0%</div>
+          <div id="sp-archive-list" class="sp-archive-list" aria-label="学习成就记录"></div>
+          <p id="sp-archive-empty" class="ai-hint sp-empty">还没有完成记录。完成任意一项学习计划后会自动归档到这里，清空今日计划也不会丢失战绩。</p>
+          <div class="ai-actions">
+            <button type="button" id="sp-archive-clear-btn" class="ai-btn ai-btn-danger">清空档案</button>
+          </div>
+          <p class="status" id="sp-archive-status" role="status" aria-live="polite"></p>
+        </section>
+        </div>
+        <div class="tab-panel" id="tab-guard" role="tabpanel" data-tab-panel="guard" aria-labelledby="settings-tab-guard" hidden>
+          <section class="card" aria-labelledby="card-study-guard-title" id="card-study-guard">
+          <div class="card-head">
+            <h2 id="card-study-guard-title">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 3l7 3v5.5c0 4.2-2.8 7.4-7 9.5-4.2-2.1-7-5.3-7-9.5V6l7-3z" />
+                <path d="M9.2 12.2l2 2 3.6-3.9" />
+              </svg>
+              防摸鱼监督
+            </h2>
+            <span class="card-tag is-gold">纯本地巡逻</span>
+          </div>
+
+          <div class="sg-block">
+            <span class="ai-label">判定模式</span>
+            <div class="sg-mode-group" role="radiogroup" aria-label="防摸鱼判定模式">
+              <label class="sg-mode-option" for="sg-mode-blacklist">
+                <input type="radio" name="sg-mode" id="sg-mode-blacklist" value="blacklist" checked />
+                <span class="sg-mode-text">
+                  <span class="sg-mode-name">黑名单 + 免死词（推荐）</span>
+                  <span class="sg-mode-desc">命中黑名单且不含任何学习免死词才算摸鱼</span>
+                </span>
+              </label>
+              <label class="sg-mode-option" for="sg-mode-whitelist">
+                <input type="radio" name="sg-mode" id="sg-mode-whitelist" value="whitelist" />
+                <span class="sg-mode-text">
+                  <span class="sg-mode-name">严格白名单</span>
+                  <span class="sg-mode-desc">不在白名单与免死词内的前台窗口都算摸鱼</span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div class="sg-grid">
+            <div class="sg-field">
+              <label class="ai-label" for="sg-trigger-seconds">触发炸毛秒数（4~120）</label>
+              <input
+                type="number"
+                id="sg-trigger-seconds"
+                class="ai-input sg-input"
+                min="4"
+                max="120"
+                step="1"
+                value="10"
+                inputmode="numeric"
+              />
+              <p class="ai-hint">连续摸鱼达到该秒数后初次炸毛哈气</p>
+            </div>
+            <div class="sg-field">
+              <label class="ai-label" for="sg-recheck-seconds">认错后复查秒数（4~60）</label>
+              <input
+                type="number"
+                id="sg-recheck-seconds"
+                class="ai-input sg-input"
+                min="4"
+                max="60"
+                step="1"
+                value="10"
+                inputmode="numeric"
+              />
+              <p class="ai-hint">点「我错了这就学」后复查仍摸鱼则二次暴怒</p>
+            </div>
+          </div>
+
+          <div class="setting-row sg-sound-row">
+            <div class="setting-icon is-pink" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                <path d="M4 9v6h4l5 4V5L8 9H4z" />
+                <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+              </svg>
+            </div>
+            <div class="setting-text">
+              <label class="setting-title" for="sg-hiss-sound">炸毛警报音</label>
+              <p class="setting-desc" id="desc-sg-hiss-sound">炸毛时用纯 Web Audio 合成短促傲娇警报音（默认开启）</p>
+            </div>
+            <label class="switch" for="sg-hiss-sound">
+              <input
+                type="checkbox"
+                id="sg-hiss-sound"
+                class="switch-input"
+                role="switch"
+                aria-describedby="desc-sg-hiss-sound"
+                checked
+              />
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+
+          <div class="sg-field">
+            <label class="ai-label" for="sg-blacklist">摸鱼黑名单（每行一个关键词，进程名或窗口标题命中即算）</label>
+            <textarea id="sg-blacklist" class="sg-textarea" rows="4" spellcheck="false" placeholder="bilibili&#10;抖音&#10;游戏"></textarea>
+          </div>
+
+          <div class="sg-field">
+            <label class="ai-label" for="sg-exempt">学习免死金牌词（每行一个，命中任意一个立即豁免）</label>
+            <textarea id="sg-exempt" class="sg-textarea" rows="4" spellcheck="false" placeholder="教程&#10;课程&#10;论文"></textarea>
+          </div>
+
+          <div class="sg-field">
+            <label class="ai-label" for="sg-whitelist">严格白名单（每行一个，仅严格白名单模式生效）</label>
+            <textarea id="sg-whitelist" class="sg-textarea" rows="4" spellcheck="false" placeholder="word&#10;pdf&#10;知网"></textarea>
+          </div>
+
+          <div class="ai-actions">
+            <button type="button" id="sg-hiss-preview-btn" class="ai-btn ai-btn-secondary">🔊 试听哈气音效</button>
+            <button type="button" id="sg-save-btn" class="ai-btn ai-btn-primary">保存防摸鱼设置</button>
+          </div>
+          <p class="status sg-status" id="sg-status" role="status" aria-live="polite"></p>
+          <p class="ai-hint ai-note">开启「学习监督模式」后自动巡逻前台窗口：纯本地读取窗口标题与进程名，不联网、不截屏、不产生任何接口费用；抓到摸鱼会切到「炸毛哈气」并弹出必须点击「我错了这就学」的常驻警告；桌宠自身窗口不会被误判。配置保存在本机 data/study-guard.json。</p>
+        </section>
+          <section class="card" aria-labelledby="card-study-folder-title" id="card-study-folder">
+          <div class="card-head">
+            <h2 id="card-study-folder-title">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                <path d="M9 13h6M12 10v6" />
+              </svg>
+              学习专属文件夹（安全沙箱）
+            </h2>
+            <span class="card-tag is-gold">物理禁止删除</span>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-icon is-pink" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                <path d="M12 3l7 3v5.5c0 4.2-2.8 7.4-7 9.5-4.2-2.1-7-5.3-7-9.5V6l7-3z" />
+                <path d="M9 12l2 2 4-4" />
+              </svg>
+            </div>
+            <div class="setting-text">
+              <label class="setting-title" for="sf-enabled">启用学习专属文件夹</label>
+              <p class="setting-desc" id="desc-sf-enabled">默认关闭、默认空路径；开启后聊天里说「读一下我的笔记/资料」或「把复盘存进文件夹」才读写授权目录</p>
+            </div>
+            <label class="switch" for="sf-enabled">
+              <input type="checkbox" id="sf-enabled" class="switch-input" role="switch" aria-describedby="desc-sf-enabled" />
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+
+          <div class="ai-actions">
+            <button type="button" id="sf-choose-btn" class="ai-btn ai-btn-primary">选择文件夹</button>
+            <button type="button" id="sf-save-btn" class="ai-btn">保存开关</button>
+          </div>
+
+          <div class="sf-info">
+            <span class="ai-label">当前授权路径</span>
+            <code id="sf-path" class="sf-path">未选择</code>
+          </div>
+          <p id="sf-file-count" class="ai-hint sf-count">已扫描到 0 个资料文件（仅 .txt / .md / .docx / .pdf，最多 2 层、100 项）</p>
+          <ul id="sf-file-list" class="sf-file-list" aria-label="已扫描到的资料文件"></ul>
+          <p class="status" id="sf-status" role="status" aria-live="polite"></p>
+          <p class="ai-hint ai-note">安全底线：物理禁止删除（不提供任何删除接口）；只读 .txt/.md/.docx/.pdf，只写 .md/.txt；覆写同名文件前自动备份为「原文件名.YYYYMMDD-HHmmss.bak」，不覆盖已有备份；拒绝盘符根目录与 Windows/Program Files/ProgramData/AppData 等系统目录，严格拦截 ../ 越界与符号链接逃逸。</p>
+        </section>
+        </div>
+        <div class="tab-panel" id="tab-alarm" role="tabpanel" data-tab-panel="alarm" aria-labelledby="settings-tab-alarm" hidden>
+          <section class="card" aria-labelledby="card-alarm-title" id="card-alarm">
+          <div class="card-head">
+            <h2 id="card-alarm-title">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="13" r="7.2" />
+                <path d="M12 9.4V13l2.4 1.6M5 4.5L3 7M19 4.5L21 7M7 21l1.4-2.4M17 21l-1.4-2.4" />
+              </svg>
+              口语闹钟
+            </h2>
+            <span class="card-tag">重启不丢</span>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-icon is-pink" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                <path d="M4 9v6h4l5 4V5L8 9H4z" />
+                <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+              </svg>
+            </div>
+            <div class="setting-text">
+              <label class="setting-title" for="toggle-alarm-sound">响铃提示音</label>
+              <p class="setting-desc" id="desc-alarm-sound">到点响铃时播放轻柔双音风铃（纯本地合成，默认开启）</p>
+            </div>
+            <label class="switch" for="toggle-alarm-sound">
+              <input
+                type="checkbox"
+                id="toggle-alarm-sound"
+                class="switch-input"
+                role="switch"
+                aria-describedby="desc-alarm-sound"
+                checked
+              />
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+
+          <div class="divider" aria-hidden="true"></div>
+
+          <div class="alarm-manage-head">
+            <h3 class="alarm-manage-title">待响闹钟</h3>
+            <button type="button" id="alarm-sound-preview-btn" class="ai-btn ai-btn-secondary alarm-test-btn">🔊 试听闹钟音效</button>
+            <button type="button" id="alarm-test-btn" class="ai-btn ai-btn-secondary alarm-test-btn">测试响铃</button>
+          </div>
+          <p class="setting-desc alarm-hint">在聊天窗里像平时说话一样随口定闹钟，例如「10秒后提醒我喝水」「晚上11点交作业」。</p>
+          <ul id="alarm-manage-list" class="alarm-manage-list" aria-label="待响闹钟列表"></ul>
+          <p id="alarm-empty" class="setting-desc alarm-empty">还没有待响的闹钟。</p>
+          <p class="status" id="alarm-status" role="status" aria-live="polite"></p>
+        </section>
+          <section class="card" aria-labelledby="card-dnd-title" id="card-dnd">
+          <div class="card-head">
+            <h2 id="card-dnd-title">🌙 免打扰模式</h2>
+            <span class="card-tag" id="dnd-tag">专注静默</span>
+          </div>
+          <p class="setting-desc">开启后隐藏桌宠与对话窗、暂停防摸鱼巡逻；期间到点的闹钟与学习计划提醒会静默收纳，结束后逐条回放，点「收到啦」确认后才出下一条。</p>
+          <div class="dnd-quick-row" role="group" aria-label="免打扰快捷时长">
+            <button type="button" class="ai-btn dnd-quick-btn" data-dnd-hours="0.5">0.5 小时</button>
+            <button type="button" class="ai-btn dnd-quick-btn" data-dnd-hours="1">1 小时</button>
+            <button type="button" class="ai-btn dnd-quick-btn" data-dnd-hours="2">2 小时</button>
+            <button type="button" class="ai-btn dnd-quick-btn" data-dnd-hours="4">4 小时</button>
+          </div>
+          <div class="sg-grid">
+            <div class="sg-field">
+              <label class="ai-label" for="dnd-hours-input">自定义时长（0.1 ~ 24 小时）</label>
+              <input
+                type="number"
+                id="dnd-hours-input"
+                class="ai-input sg-input"
+                min="0.1"
+                max="24"
+                step="0.1"
+                value="1"
+                inputmode="decimal"
+              />
+            </div>
+          </div>
+          <div class="ai-actions">
+            <button type="button" id="dnd-start-btn" class="ai-btn ai-btn-primary">开启免打扰</button>
+            <button type="button" id="dnd-stop-btn" class="ai-btn ai-btn-danger" disabled>提前结束免打扰</button>
+          </div>
+          <p id="dnd-state-text" class="dnd-state-text">当前未开启免打扰。</p>
+          <p class="status" id="dnd-status" role="status" aria-live="polite"></p>
+        </section>
+        </div>
+
+        <div class="tab-panel" id="tab-transfer" role="tabpanel" data-tab-panel="transfer" aria-labelledby="settings-tab-transfer" hidden>
+          <section class="card" aria-labelledby="card-export-presets-title" id="card-export-presets">
+            <div class="card-head">
+              <h2 id="card-export-presets-title">📦 仅导出设置预设</h2>
+              <span class="card-tag">安全可分享</span>
+            </div>
+            <p class="setting-desc">只导出外观缩放、置顶/监督偏好、防摸鱼词表、闹钟与学习计划等基础配置；<strong>绝对不包含</strong>你的接口密钥、双人设、聊天记忆本、学习成就档案与个人文件夹路径，可放心发给朋友复用你的规则！</p>
+            <div class="ai-actions">
+              <button type="button" id="transfer-export-presets-btn" class="ai-btn ai-btn-primary">导出设置预设</button>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="card-export-full-title" id="card-export-full">
+            <div class="card-head">
+              <h2 id="card-export-full-title">🧳 全盘导出（版本迁移 / 换电脑）</h2>
+              <span class="card-tag is-gold">含私人数据</span>
+            </div>
+            <div id="transfer-full-warning" class="transfer-danger-box" role="alert">
+              <strong>⚠️ 重要安全警告（请务必阅读）：</strong>
+              全盘导出文件包含你的 <strong>AI 接口密钥（API Key）</strong>、猫娘与主人双人设、全部双栏记忆本、学习成就档案以及自定义立绘与音效！<strong>请妥善保管在个人设备中，严禁发给他人或上传到网盘、群聊、公开网站，否则可能造成接口密钥泄露与盗刷风险！</strong>
+            </div>
+            <div class="ai-actions">
+              <button type="button" id="transfer-export-full-btn" class="ai-btn ai-btn-danger">⚠️ 我已知晓风险，全盘导出</button>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="card-import-backup-title" id="card-import-backup">
+            <div class="card-head">
+              <h2 id="card-import-backup-title">📥 一键导入备份文件</h2>
+              <span class="card-tag">自动识别类型</span>
+            </div>
+            <p class="setting-desc">支持导入之前导出的「设置预设」或「全盘迁移备份」文件（系统会自动识别类型并安全恢复；若导入了密钥、人设或自定义素材，建议重启桌宠让全部内容立刻生效）。</p>
+            <div class="ai-actions">
+              <button type="button" id="transfer-import-btn" class="ai-btn ai-btn-primary">选择备份文件并导入</button>
+            </div>
+            <p class="status" id="transfer-status" role="status" aria-live="polite"></p>
+          </section>
+        </div>
+      </main>
+
+      <footer class="footer">
+        <p class="footer-hint">设置会自动保存到本地 data/settings.json；AI 大脑配置仅在点击「保存配置」后写入 data/ai-config.json；双人设保存到 data/persona.json，记忆本保存到 data/memory.json，自定义素材保存在 data/custom-assets/</p>
+        <button type="button" class="btn-close" id="btn-close">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+          <span>关闭</span>
+        </button>
+      </footer>
+    </div>
+
+    <script defer src="./settings.js"></script>
+  </body>
+</html>
