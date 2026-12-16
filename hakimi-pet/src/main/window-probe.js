@@ -18,6 +18,7 @@ const MAX_CONSECUTIVE_ERRORS_DEFAULT = 5;
 
 // 过滤桌宠自身窗口与 Windows 系统不可见壳层窗口，避免把桌宠自己或桌面壳层误当作用户窗口
 const IGNORED_TITLE_PATTERNS = Object.freeze([
+  /kiminet/i,
   /hakimi/i,
   /基米奈/,
   /^program manager$/i,

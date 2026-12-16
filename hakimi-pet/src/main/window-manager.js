@@ -20,7 +20,7 @@ const { createDragController } = require('./drag-controller.js');
 const shortcuts = require('./shortcuts.js');
 
 const RENDERER_URL = 'hakimi://pet/renderer/index.html';
-const WINDOW_TITLE = 'Hakimi 桌宠';
+const WINDOW_TITLE = 'Kiminet Pet';
 const READY_TIMEOUT_MS = 10000;
 const FALLBACK_SHOW_DELAY_MS = 1200;
 const PENDING_PING_DELAY_MS = 120;

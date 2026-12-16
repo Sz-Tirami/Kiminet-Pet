@@ -419,7 +419,7 @@ test('一键打包分享版.bat：位于项目根目录、UTF-8 代码页、进�
   assert.ok(text.includes('\r\n'), 'bat 应使用 CRLF 换行');
   assert.ok(text.includes('chcp 65001'), '应设置 UTF-8 代码页');
   assert.match(text, /set\s+"APP_DIR=%WORKSPACE%hakimi-pet"/);
-  assert.ok(text.includes('%WORKSPACE%\\打包分享版\\基米奈桌宠-Windows便携分享版.zip'), '应指向正确压缩包路径');
+  assert.ok(text.includes('%WORKSPACE%\\打包分享版\\Kiminet Pet-windows_v1.1.zip'), '应指向正确压缩包路径');
   assert.ok(text.includes('pushd "%APP_DIR%"') && text.includes('popd'), '应进入 hakimi-pet 并在结束后返回');
   assert.ok(text.includes('node scripts/build-portable.js'), '应执行 node scripts/build-portable.js');
   assert.ok(/where node/.test(text), '应检测 Node.js 是否可用');

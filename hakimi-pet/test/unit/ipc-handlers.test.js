@@ -212,7 +212,7 @@ test('buildBootstrap：app 缺失时回落名称/版本；flags 缺省时取 win
     settingsStore: { getSettings: () => REAL_DEFAULTS, paths: { dataDir: 'D' } },
     skinLoader: { loadSkins: () => ({ skins: {} }), getSkinDir: () => 'S' },
   });
-  assert.equal(b1.app.name, 'Hakimi 桌宠');
+  assert.equal(b1.app.name, 'Kiminet Pet');
   assert.equal(b1.app.version, '0.0.0');
   assert.equal(b1.app.isDev, true);
   assert.equal(b1.app.isSelfTest, false);

@@ -43,7 +43,7 @@ const { createStudyFolder } = require('./study-folder.js');
 const { createDndManager } = require('./dnd-manager.js');
 
 const APP_ROOT = path.resolve(__dirname, '..', '..');
-const APP_DISPLAY_NAME = 'Hakimi 桌宠';
+const APP_DISPLAY_NAME = 'Kiminet Pet';
 const SELF_TEST_SCRIPT = path.join(APP_ROOT, 'test', 'e2e', 'self-test.js');
 const SELF_TEST_READY_TIMEOUT_MS = 15000;
 

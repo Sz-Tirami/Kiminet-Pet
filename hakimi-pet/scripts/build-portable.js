@@ -22,7 +22,7 @@ const { embedExeIcon, isWindowsPeExe } = require('./embed-exe-icon.js');
 const EXE_SOURCE_NAME = 'electron.exe';
 const EXE_TARGET_NAME = '基米奈桌宠.exe';
 const PORTABLE_DIR_NAME = '基米奈桌宠-便携版';
-const ZIP_FILE_NAME = '基米奈桌宠-Windows便携分享版.zip';
+const ZIP_FILE_NAME = 'Kiminet Pet-windows_v1.1.zip';
 const README_FILE_NAME = '使用说明.txt';
 
 // 拷贝源码时永远排除的目录/文件（双保险：白名单本身已不会碰到它们）
@@ -31,7 +31,7 @@ const EXCLUDE_FILE_RE = /(\.log|\.tmp|\.bak|\.pyc|^Thumbs\.db$|^\.DS_Store$)$/i;
 
 function usageGuideText() {
   const lines = [
-    '基米奈桌宠 v1.1.0 · Windows 便携绿色版 使用说明',
+    '基米奈桌宠（Kiminet Pet）v1.1.0 · Windows 便携绿色版 使用说明',
     '========================================',
     '',
     '一、这是什么',

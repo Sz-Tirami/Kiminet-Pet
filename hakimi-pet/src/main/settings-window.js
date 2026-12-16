@@ -24,7 +24,7 @@ const customAssetsMod = require('./custom-assets.js');
 const dataTransferMod = require('./data-transfer.js');
 
 const SETTINGS_URL = 'hakimi://pet/renderer/settings/index.html';
-const SETTINGS_TITLE = 'Hakimi 桌宠 · 基础设置';
+const SETTINGS_TITLE = 'Kiminet Pet · 基础设置';
 const SETTINGS_IPC_CHANNELS = Object.freeze({
   getState: 'settings:get-state',
   update: 'settings:update',
@@ -72,7 +72,7 @@ const SETTINGS_IPC_CHANNELS = Object.freeze({
   customAssetResetAll: 'settings:custom-asset-reset-all',
 });
 const DEFAULT_ACCELERATOR = 'Ctrl+Shift+Q';
-const APP_FALLBACK_NAME = 'Hakimi 桌宠';
+const APP_FALLBACK_NAME = 'Kiminet Pet';
 const SCALE_MIN = 0.5;
 const SCALE_MAX = 1.5;
 const SCALE_DEFAULT = 0.75;

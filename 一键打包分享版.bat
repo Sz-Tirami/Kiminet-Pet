@@ -3,14 +3,14 @@ chcp 65001 >nul
 setlocal EnableExtensions
 
 rem ============================================================
-rem  Hakimi Pet - build portable share package (pure Node, offline).
-rem  Output: .\打包分享版\基米奈桌宠-Windows便携分享版.zip
+rem  Kiminet Pet - build portable share package (pure Node, offline).
+rem  Output: .\打包分享版\Kiminet Pet-windows_v1.1.zip
 rem ============================================================
 
 set "WORKSPACE=%~dp0"
 set "APP_DIR=%WORKSPACE%hakimi-pet"
 set "BUILD_SCRIPT=%APP_DIR%\scripts\build-portable.js"
-set "ZIP_PATH=%WORKSPACE%\打包分享版\基米奈桌宠-Windows便携分享版.zip"
+set "ZIP_PATH=%WORKSPACE%\打包分享版\Kiminet Pet-windows_v1.1.zip"
 
 if not exist "%APP_DIR%\package.json" (
   echo [打包] 未找到桌宠工程目录："%APP_DIR%"

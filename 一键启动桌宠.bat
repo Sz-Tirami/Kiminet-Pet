@@ -3,7 +3,7 @@ chcp 65001 >nul
 setlocal EnableExtensions
 
 rem ============================================================
-rem  Hakimi Pet launcher for Windows 10/11.
+rem  Kiminet Pet launcher for Windows 10/11.
 rem  Double-click to start. This console closes immediately after launch.
 rem  Repeated launches are handled by the app single-instance lock.
 rem ============================================================

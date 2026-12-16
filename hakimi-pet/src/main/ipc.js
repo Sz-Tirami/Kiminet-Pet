@@ -12,7 +12,7 @@ const states = require('../shared/states.js');
 const { createChatService } = require('./chat-service.js');
 const { dispatchChatMessage } = require('./chat-dispatch.js');
 
-const APP_FALLBACK_NAME = 'Hakimi 桌宠';
+const APP_FALLBACK_NAME = 'Kiminet Pet';
 
 function roundPosition(pos) {
   const x = pos && Number.isFinite(Number(pos.x)) ? Math.round(Number(pos.x)) : 0;

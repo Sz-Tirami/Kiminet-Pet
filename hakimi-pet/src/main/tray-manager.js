@@ -12,7 +12,7 @@
 
 const path = require('path');
 
-const TRAY_TOOLTIP = 'Hakimi 桌宠';
+const TRAY_TOOLTIP = 'Kiminet Pet · 基米奈桌宠';
 const TRAY_ICON_RELATIVE = path.join('assets', 'tray-icon.png');
 
 // 内嵌 32x32 RGBA 图标（与 src/main/assets/tray-icon.png 相同）作为 nativeImage 读取失败时的兜底

@@ -138,8 +138,8 @@ test('create：生成托盘、tooltip 与 6 个菜单项（顺序/类型/checked
   const tray = electron.__trays[0];
   assert.equal(tray.icon.source, 'path');
   assert.ok(/tray-icon\.png$/.test(tray.icon.path));
-  assert.equal(tray.tooltip, 'Hakimi 桌宠');
-  assert.equal(TRAY_TOOLTIP, 'Hakimi 桌宠');
+  assert.equal(tray.tooltip, 'Kiminet Pet · 基米奈桌宠');
+  assert.equal(TRAY_TOOLTIP, 'Kiminet Pet · 基米奈桌宠');
   assert.equal(tm.getTray(), tray);
 
   const template = tm.getMenuTemplate();
@@ -215,7 +215,7 @@ test('checkbox checked 跟随状态，点击回调调用 setAlwaysOnTop / setStu
 
   const info = tm.getDebugInfo();
   assert.equal(info.exists, true);
-  assert.equal(info.tooltip, 'Hakimi 桌宠');
+  assert.equal(info.tooltip, 'Kiminet Pet · 基米奈桌宠');
   assert.deepEqual(info.labels, ['隐藏桌宠', '窗口置顶', '学习监督模式', '🌙 免打扰模式', '基础设置', '安全退出']);
   assert.deepEqual(info.checked, { alwaysOnTop: false, studyMode: true });
 });
