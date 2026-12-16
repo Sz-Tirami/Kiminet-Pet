@@ -217,6 +217,29 @@ function buildPortablePackage(options = {}) {
   fs.mkdirSync(path.join(appDir, 'skins'), { recursive: true });
   copyFiltered(path.join(appRoot, 'skins', 'default'), path.join(appDir, 'skins', 'default'));
 
+  // 若本地已安装轻量 Win32 前台窗口读取模块 koffi，仅按严格白名单拷贝最小运行时文件（约 1.3MB，不含文档/C++源码）
+  const koffiMinFiles = [
+    ['koffi', 'package.json'],
+    ['koffi', 'index.cjs'],
+    ['koffi', 'index.js'],
+    ['koffi', 'src', 'koffi', 'index.cjs'],
+    ['koffi', 'src', 'koffi', 'src', 'static.cjs'],
+    ['@koromix', 'koffi-win32-x64', 'package.json'],
+    ['@koromix', 'koffi-win32-x64', 'index.js'],
+    ['@koromix', 'koffi-win32-x64', 'win32_x64', 'koffi.node'],
+  ];
+  const srcNodeModules = path.join(appRoot, 'node_modules');
+  if (fs.existsSync(path.join(srcNodeModules, 'koffi', 'package.json'))) {
+    for (const segs of koffiMinFiles) {
+      const srcFile = path.join(srcNodeModules, ...segs);
+      if (fs.existsSync(srcFile)) {
+        const destFile = path.join(appDir, 'node_modules', ...segs);
+        fs.mkdirSync(path.dirname(destFile), { recursive: true });
+        fs.copyFileSync(srcFile, destFile);
+      }
+    }
+  }
+
   // data/ 只建空壳：README.md + 空 .gitkeep，绝不复制任何 json/tmp/bak 或 electron/ 缓存
   const destData = path.join(appDir, 'data');
   fs.mkdirSync(destData, { recursive: true });

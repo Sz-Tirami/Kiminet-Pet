@@ -12,7 +12,9 @@ const path = require('node:path');
 const {
   createWindowProbe,
   pickForegroundWindow,
+  readWin32ForegroundWindow,
   isIgnoredWindowTitle,
+  isIgnoredProcessName,
   PROBE_INTERVAL_MS,
 } = require('../../src/main/window-probe.js');
 
@@ -142,4 +144,50 @@ test('容错保护：getSources 连续抛错只告警不崩溃，达到上限自
   assert.equal(probe.isRunning(), false, '达到连续错误上限应自动停止巡逻');
   assert.equal(timers[0].cleared, true);
   assert.ok(warnings.length >= 2);
+});
+
+test('极速前台直读模式（getForegroundWindow 注入）：精准返回进程名与标题并自动忽略桌宠自身进程', async () => {
+  assert.equal(isIgnoredProcessName('electron'), true);
+  assert.equal(isIgnoredProcessName('Hakimi'), true);
+  assert.equal(isIgnoredProcessName('Kiminet'), true);
+  assert.equal(isIgnoredProcessName('chrome'), false);
+
+  const samples = [];
+  const timers = [];
+  let seq = 0;
+  const probe = createWindowProbe({
+    intervalMs: 2000,
+    getForegroundWindow: () => {
+      seq += 1;
+      if (seq === 1) return { processName: 'electron', title: 'Kiminet Pet' };
+      return { processName: 'msedge', title: '哔哩哔哩 - Microsoft Edge' };
+    },
+    onSample: (s) => samples.push(s),
+    setInterval: (fn, ms) => {
+      const t = { fn, ms, cleared: false };
+      timers.push(t);
+      return t;
+    },
+    clearInterval: (t) => {
+      if (t) t.cleared = true;
+    },
+  });
+
+  probe.start();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(samples.length, 1);
+  assert.equal(samples[0].processName, '');
+  assert.equal(samples[0].title, '');
+
+  timers[0].fn();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(samples.length, 2);
+  assert.equal(samples[1].processName, 'msedge');
+  assert.equal(samples[1].title, '哔哩哔哩 - Microsoft Edge');
+
+  probe.stop();
+  if (process.platform === 'win32') {
+    const live = readWin32ForegroundWindow();
+    assert.ok(live === null || (typeof live === 'object' && typeof live.title === 'string'));
+  }
 });

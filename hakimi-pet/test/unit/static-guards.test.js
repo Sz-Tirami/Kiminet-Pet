@@ -36,16 +36,18 @@ const readAllSrc = () => srcFiles.map((f) => ({ file: path.relative(APP_ROOT, f)
 
 // ---------------------------------------------------------------- 依赖与工程
 
-test('package.json：主入口正确；唯一依赖 electron 38.8.6（纯 JS，无 native/多余依赖）', () => {
+test('package.json：主入口正确；依赖精简（electron 38.8.6 + 可选 koffi 极速窗口读取）', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.main, 'src/main/main.js');
   assert.equal(pkg.devDependencies.electron, '38.8.6');
   assert.deepEqual(Object.keys(pkg.devDependencies), ['electron']);
-  assert.equal(pkg.dependencies, undefined, '不应有运行时 dependencies');
-  assert.equal(pkg.optionalDependencies, undefined);
-  const allDeps = Object.keys(pkg.devDependencies || {});
+  assert.equal(pkg.dependencies, undefined, '不应有强制运行时 dependencies');
+  if (pkg.optionalDependencies) {
+    assert.deepEqual(Object.keys(pkg.optionalDependencies), ['koffi']);
+  }
+  const allDeps = [...Object.keys(pkg.devDependencies || {}), ...Object.keys(pkg.optionalDependencies || {})];
   for (const native of ['better-sqlite3', 'robotjs', 'canvas', 'node-gyp', 'electron-rebuild', 'ffi-napi', 'sharp', 'sqlite3']) {
-    assert.ok(!allDeps.includes(native), `不应引入 native 依赖 ${native}`);
+    assert.ok(!allDeps.includes(native), `不应引入重型编译依赖 ${native}`);
   }
   assert.equal(pkg.scripts.start, 'electron .');
   assert.equal(pkg.scripts.test, 'node --test test/unit/*.test.js');
@@ -55,8 +57,8 @@ test('package.json：主入口正确；唯一依赖 electron 38.8.6（纯 JS，�
   assert.ok(/--dev/.test(pkg.scripts['start:dev'] || ''), 'start:dev 应传 --dev');
 });
 
-test('源码 require 仅限 electron / node 内置 / 相对路径（无第三方与 native 模块）', () => {
-  const allowed = new Set(['electron', 'fs', 'path', 'url', 'os', 'util', 'events', 'child_process', 'zlib', 'net']);
+test('源码 require 仅限 electron / node 内置 / koffi / 相对路径（无多余第三方模块）', () => {
+  const allowed = new Set(['electron', 'fs', 'path', 'url', 'os', 'util', 'events', 'child_process', 'zlib', 'net', 'koffi']);
   const offenders = [];
   for (const { file, text } of readAllSrc()) {
     const re = /require\(\s*['"]([^'"]+)['"]\s*\)/g;

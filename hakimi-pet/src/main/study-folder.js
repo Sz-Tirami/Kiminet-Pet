@@ -132,9 +132,14 @@ function validateFolderPath(folderPath) {
         return { ok: false, error: 'system-directory', message: '系统目录和程序目录不能作为学习文件夹哦。' };
       }
     }
-    if (resolved.startsWith('/')) {
+    const posixCandidate = resolved.startsWith('/')
+      ? resolved
+      : raw.startsWith('/')
+        ? raw.replace(/\/+$/, '') || '/'
+        : '';
+    if (posixCandidate) {
       for (const sysRoot of FORBIDDEN_POSIX_ROOTS) {
-        if (resolved === sysRoot || resolved.startsWith(`${sysRoot}/`)) {
+        if (posixCandidate === sysRoot || posixCandidate.startsWith(`${sysRoot}/`)) {
           return { ok: false, error: 'system-directory', message: '系统目录和程序目录不能作为学习文件夹哦。' };
         }
       }

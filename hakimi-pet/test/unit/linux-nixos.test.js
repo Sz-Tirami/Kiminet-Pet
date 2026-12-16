@@ -33,7 +33,10 @@ function createFakePngBuffer() {
 
 function startMockNiriServer(handler) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kiminet-niri-sock-'));
-  const socketPath = path.join(dir, 'niri.sock');
+  const socketPath =
+    process.platform === 'win32'
+      ? `\\\\.\\pipe\\kiminet-niri-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`
+      : path.join(dir, 'niri.sock');
   const server = net.createServer((conn) => {
     let acc = '';
     conn.on('data', (chunk) => {

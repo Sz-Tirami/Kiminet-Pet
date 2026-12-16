@@ -21,5 +21,8 @@
   },
   "devDependencies": {
     "electron": "38.8.6"
+  },
+  "optionalDependencies": {
+    "koffi": "^3.5.0"
   }
 }
