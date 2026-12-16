@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <!-- 契约 §2.8：禁止内联脚本/远程资源；样式允许内联（art.css 动画与 SVG 内联样式需要） -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hakimi 桌宠</title>
+    <!-- 样式分层（契约 §9）：base.css（透明布局/光标/脉冲）→ art.css（矢量美术/动效/命中）→ chat.css（迷你聊天框与气泡） -->
+    <link rel="stylesheet" href="./styles/base.css" />
+    <link rel="stylesheet" href="./styles/art.css" />
+    <link rel="stylesheet" href="./styles/chat.css" />
+  </head>
+  <body>
+    <!-- 透明窗口 DOM 骨架（契约 §9）；body 与 #pet-root 背景完全透明 -->
+    <main id="pet-root" data-state="idle" data-skin-source="vector" aria-label="Hakimi 桌宠">
+      <div id="pet-stage" class="pet-stage">
+        <div id="pet-vector" class="pet-layer pet-vector" aria-hidden="true"></div>
+        <img id="pet-image" class="pet-layer pet-image" alt="" draggable="false" hidden />
+      </div>
+      <!-- Task 3.1：口语闹钟到点后弹出的常驻提醒浮层（仅卡片可交互，不点「收到啦」绝不自动消失） -->
+      <div id="alarm-layer" class="alarm-layer">
+        <section
+          id="alarm-banner"
+          class="alarm-banner"
+          data-ui-interactive
+          hidden
+          role="alertdialog"
+          aria-live="assertive"
+          aria-label="闹钟提醒"
+        >
+          <div class="alarm-banner-head">
+            <span class="alarm-banner-bell" aria-hidden="true">⏰</span>
+            <span class="alarm-banner-heading">到点啦！</span>
+          </div>
+          <ul id="alarm-list" class="alarm-list"></ul>
+        </section>
+        <!-- Task 5.2：免打扰结束后逐条回放的错过提醒（点「收到啦」确认后才出下一条） -->
+        <section
+          id="dnd-banner"
+          class="alarm-banner dnd-banner"
+          data-ui-interactive
+          hidden
+          role="alertdialog"
+          aria-live="assertive"
+          aria-label="免打扰期间错过的提醒"
+        >
+          <div class="alarm-banner-head">
+            <span class="alarm-banner-bell" aria-hidden="true">🌙</span>
+            <span id="dnd-progress" class="alarm-banner-heading">免打扰期间错过的提醒</span>
+          </div>
+          <div class="dnd-reminder-item">
+            <p id="dnd-reminder-title" class="alarm-item-title"></p>
+            <p id="dnd-reminder-message" class="alarm-item-time"></p>
+          </div>
+          <button id="dnd-ack-btn" class="alarm-ack-btn" type="button" data-dnd-ack="1">收到啦</button>
+        </section>
+      </div>
+      <!-- Task 3.2：防摸鱼炸毛常驻警告浮层（仅卡片可交互，不点「我错了这就学」绝不自动消失） -->
+      <div id="hiss-layer" class="hiss-layer">
+        <section
+          id="hiss-banner"
+          class="hiss-banner"
+          data-ui-interactive
+          hidden
+          role="alertdialog"
+          aria-live="assertive"
+          aria-label="防摸鱼警告"
+        >
+          <div class="hiss-banner-head">
+            <span class="hiss-banner-icon" aria-hidden="true">💢</span>
+            <span id="hiss-title" class="hiss-banner-title">喂！抓到你在摸鱼！</span>
+          </div>
+          <p id="hiss-fish" class="hiss-fish"></p>
+          <p id="hiss-text" class="hiss-text"></p>
+          <button id="hiss-apologize-btn" class="hiss-apologize-btn" type="button" data-hiss-apologize="1">我错了这就学</button>
+        </section>
+      </div>
+      <!-- Task 1.2：双击桌宠弹出的迷你聊天输入框 + 可自动淡出的傲娇对话气泡（仅可见区域可交互，其余保持穿透） -->
+      <div id="chat-layer" class="chat-layer">
+        <div id="chat-bubble" class="chat-bubble" data-ui-interactive hidden role="status" aria-live="polite">
+          <span id="chat-bubble-text" class="chat-bubble-text"></span>
+          <button id="chat-bubble-close" class="chat-bubble-close" type="button" aria-label="关闭气泡" title="关闭">×</button>
+        </div>
+        <form id="chat-form" class="chat-form" data-ui-interactive hidden autocomplete="off">
+          <input id="chat-input" class="chat-input" type="text" maxlength="200" placeholder="和基米奈说点什么…" aria-label="和基米奈聊天" />
+          <button
+            id="chat-vision-btn"
+            class="chat-vision-btn"
+            type="button"
+            data-ui-interactive
+            aria-label="看屏幕识图开关"
+            aria-pressed="false"
+            title="点亮小眼睛：下一条消息自动截屏识图"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" />
+              <circle cx="12" cy="12" r="2.8" />
+            </svg>
+          </button>
+          <button id="chat-send" class="chat-send" type="submit" aria-label="发送">发送</button>
+        </form>
+      </div>
+      <div id="pet-a11y" class="sr-only" aria-live="polite"></div>
+    </main>
+
+    <!-- 经典脚本按契约 §9 顺序加载（defer 保证顺序执行且 DOM 已就绪；无内联脚本/内联事件） -->
+    <script defer src="../shared/states.js"></script>
+    <script defer src="../shared/interaction-logic.js"></script>
+    <script defer src="./js/pet-art.js"></script>
+    <script defer src="./js/skin-view.js"></script>
+    <script defer src="./js/hit-test.js"></script>
+    <script defer src="./js/state-controller.js"></script>
+    <script defer src="./js/interaction.js"></script>
+    <script defer src="./js/chat-ui.js"></script>
+    <script defer src="./js/alarm-ui.js"></script>
+    <script defer src="./js/study-guard-ui.js"></script>
+    <script defer src="./js/app.js"></script>
+  </body>
+</html>

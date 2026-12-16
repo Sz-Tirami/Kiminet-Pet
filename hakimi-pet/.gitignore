@@ -1,0 +1,15 @@
+# 依赖与构建产物
+node_modules/
+
+# 运行时用户数据（可整体清空后打包分享）
+data/*
+!data/README.md
+!data/.gitkeep
+
+# 自测临时产物
+test/artifacts/e2e/
+test/artifacts/e2e-data*/
+test/artifacts/art/
+test/artifacts/install.log
+test/fixtures/tmp/
+*.log

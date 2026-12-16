@@ -1,0 +1,43 @@
+# ==========================================================================
+# 基米奈桌宠（Kiminet Pet）GitHub 隐私安全与大文件过滤清单
+# 严格拦截个人密钥、记忆本、自定义换装、运行缓存与打包产物，防止误传公开仓库
+# ==========================================================================
+
+# 1. 个人运行时数据与隐私存档（仅保留 data/README.md 说明）
+hakimi-pet/data/*.json
+hakimi-pet/data/*.tmp
+hakimi-pet/data/*.bak
+hakimi-pet/data/.gitkeep
+hakimi-pet/data/electron/
+hakimi-pet/data/custom-assets/
+
+# 2. 依赖目录与本地环境文件
+node_modules/
+hakimi-pet/node_modules/
+.env
+.env.*
+
+# 3. 打包成品、历史备份、原始参考图与内部施工文档（不公开上传）
+打包分享版/
+备份-v1.0/
+备份-*/
+参考图/
+工作流与交接本/
+.workbuddy/
+细化总框架*.md
+项目进度看板.md
+初步设计.md
+模型分工.md
+老板傻瓜口令卡*.md
+更改意见统计.txt
+
+# 4. 压缩包、日志、临时文件与系统杂项
+*.zip
+*.7z
+*.rar
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+desktop.ini

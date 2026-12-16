@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>基米奈</title>
+    <link rel="stylesheet" href="./chat-window.css" />
+  </head>
+  <body>
+    <main id="chat-shell" class="chat-shell" aria-label="基米奈对话窗">
+      <header id="chat-header" class="chat-header">
+        <div class="chat-ident">
+          <span class="chat-avatar" aria-hidden="true">
+            <img class="chat-avatar-img" src="../assets/app-icon.png" alt="" />
+          </span>
+          <span class="chat-title-wrap">
+            <strong id="chat-title" class="chat-title">基米奈</strong>
+            <span id="chat-status" class="chat-status" hidden>正在思考…</span>
+          </span>
+        </div>
+        <div class="chat-header-actions">
+          <button
+            id="chat-pin-btn"
+            class="chat-head-btn chat-pin-btn"
+            type="button"
+            aria-pressed="false"
+            title="钉住：鼠标移开也不自动收起"
+          >📌 钉住</button>
+          <button
+            id="chat-clear-btn"
+            class="chat-head-btn chat-clear-btn"
+            type="button"
+            title="清空本会话的多轮对话"
+          >🗑️ 清空对话</button>
+          <button
+            id="chat-close-btn"
+            class="chat-head-btn chat-close-btn"
+            type="button"
+            aria-label="收起对话窗"
+            title="收起（Esc）"
+          >×</button>
+        </div>
+      </header>
+
+      <!-- Task 3.3：折叠式《今日学习打卡小清单》：默认折叠，有任务时显示一行精简进度 -->
+      <details id="study-plan-bar" class="study-plan-bar" hidden>
+        <summary id="study-plan-summary" class="study-plan-summary">📚 今日学习 0/0</summary>
+        <div class="study-plan-toolbar">
+          <button id="study-plan-undo-btn" class="study-plan-undo-btn" type="button" data-plan-action="undo" disabled>↩️ 撤销</button>
+        </div>
+        <div id="study-plan-list" class="study-plan-list" aria-label="今日学习任务清单"></div>
+        <div class="study-plan-actions">
+          <button id="study-plan-clear-btn" class="study-plan-clear-btn" type="button" data-plan-action="clear" hidden>清空今日计划</button>
+        </div>
+      </details>
+
+      <section id="chat-messages" class="chat-messages" role="log" aria-live="polite" tabindex="0"></section>
+
+      <footer class="chat-composer">
+        <div id="chat-toolbar" class="chat-toolbar" role="toolbar" aria-label="输入辅助工具栏">
+          <button
+            id="chat-vision-btn"
+            class="chat-vision-btn"
+            type="button"
+            aria-pressed="false"
+            title="点亮后，发送下一条消息会自动拍全屏给基米奈看（发送后自动熄灭）"
+          >
+            <span class="chat-vision-icon" aria-hidden="true">👁️</span>
+            <span class="chat-vision-label">查看屏幕</span>
+          </button>
+          <span id="chat-vision-hint" class="chat-vision-hint">点亮后，发送下一条会自动看全屏</span>
+        </div>
+        <form id="chat-form" class="chat-form" autocomplete="off">
+          <textarea
+            id="chat-input"
+            class="chat-input"
+            rows="1"
+            maxlength="500"
+            placeholder="和基米奈说点什么…（Enter 发送，Shift+Enter 换行）"
+            aria-label="和基米奈聊天"
+          ></textarea>
+          <button id="chat-send" class="chat-send-btn" type="submit">✦ 发送</button>
+        </form>
+      </footer>
+    </main>
+
+    <script defer src="./study-plan-bar.js"></script>
+    <script defer src="./chat-window.js"></script>
+  </body>
+</html>

@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hakimi Art Preview（art 自测用，非运行页面）</title>
+    <link rel="stylesheet" href="../src/renderer/styles/art.css" />
+    <style>
+      /* 仅预览用：模拟 ui 的舞台布局，不加载 base.css，避免相互影响 */
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: transparent;
+      }
+      #pet-root {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 320px;
+        height: 380px;
+        transform-origin: 0 0;
+        background: transparent;
+      }
+      #pet-stage {
+        position: absolute;
+        inset: 0;
+      }
+      #pet-vector {
+        position: absolute;
+        inset: 0;
+      }
+      body.bg-dark {
+        background: radial-gradient(120% 95% at 50% 24%, #302a5e 0%, #191631 56%, #0e0c1d 100%);
+      }
+      body.bg-light {
+        background: radial-gradient(120% 95% at 50% 24%, #ffffff 0%, #f2eefc 55%, #e3ddf5 100%);
+      }
+      #hit-out {
+        position: fixed;
+        left: 0;
+        top: 0;
+        margin: 0;
+        padding: 8px;
+        max-width: 100%;
+        max-height: 100%;
+        overflow: auto;
+        font: 11px/1.4 Consolas, monospace;
+        color: #0f0;
+        background: rgba(0, 0, 0, 0.82);
+        white-space: pre-wrap;
+        z-index: 99;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="pet-root" data-state="idle" data-skin-source="vector" aria-label="Hakimi 桌宠">
+      <div id="pet-stage" class="pet-stage">
+        <div id="pet-vector" class="pet-layer pet-vector" aria-hidden="true"></div>
+        <img id="pet-image" class="pet-layer pet-image" alt="" draggable="false" hidden />
+      </div>
+      <div id="pet-a11y" class="sr-only" aria-live="polite"></div>
+    </main>
+
+    <script src="../src/renderer/js/pet-art.js"></script>
+    <script>
+      (function () {
+        'use strict';
+        var q = new URLSearchParams(location.search);
+        var state = q.get('state') || 'idle';
+        var bg = q.get('bg') || 'transparent';
+        var scale = parseFloat(q.get('scale') || '1');
+        var still = q.get('still') === '1';
+        var root = document.getElementById('pet-root');
+        var vector = document.getElementById('pet-vector');
+
+        root.dataset.state = state;
+        root.dataset.skinSource = 'vector';
+        vector.innerHTML = window.HakimiArt.render(state);
+        if (scale !== 1) root.style.transform = 'scale(' + scale + ')';
+        if (bg === 'dark') document.body.classList.add('bg-dark');
+        if (bg === 'light') document.body.classList.add('bg-light');
+        if (still) {
+          var st = document.createElement('style');
+          st.id = 'hk-still';
+          st.textContent = '#pet-root, #pet-root * { animation: none !important; transition: none !important; }';
+          document.head.appendChild(st);
+        }
+
+        /* 命中探针（设计坐标 0..320 x 0..380）：主体必须命中，装饰/空白必须不命中 */
+        var BODY_PROBES = {
+          idle: [
+            [160, 70], [160, 140], [129, 143], [191, 143], [160, 250], [160, 300],
+            [80, 240], [240, 240], [248, 88], [90, 52],
+            [98, 292], [220, 292], [143, 346], [250, 302]
+          ],
+          chatting: [
+            [160, 70], [160, 140], [129, 143], [191, 143], [160, 250], [160, 300],
+            [80, 240], [240, 240], [248, 88], [90, 52],
+            [99, 186], [211, 201], [143, 346], [248, 298]
+          ],
+          focus: [
+            [160, 70], [160, 140], [129, 143], [191, 143], [160, 250], [160, 300],
+            [80, 240], [240, 240], [248, 88], [90, 52],
+            [275, 163], [99, 268], [241, 219], [143, 346], [252, 300]
+          ],
+          praise: [
+            [160, 70], [160, 140], [129, 133], [191, 133], [160, 250], [160, 300],
+            [80, 240], [240, 240], [248, 88], [90, 52],
+            [79, 187], [246, 187], [143, 346], [253, 296]
+          ],
+          hiss: [
+            [160, 70], [160, 140], [129, 143], [191, 143], [160, 250], [160, 300],
+            [80, 240], [240, 240], [248, 88], [75, 72],
+            [74, 199], [246, 199], [143, 346], [254, 299]
+          ],
+          remind: [
+            [160, 70], [160, 140], [129, 143], [191, 143], [160, 250], [160, 300],
+            [80, 240], [240, 240], [248, 88], [90, 52],
+            [102, 270], [254, 188], [128, 273], [242, 170], [143, 346], [254, 292]
+          ]
+        };
+
+        var EMPTY_PROBES = [
+          [8, 8], [312, 8], [8, 372], [312, 372], [20, 40], [300, 40],
+          [160, 372], [20, 360], [300, 360], [20, 120], [300, 120]
+        ];
+
+        window.__runArtHitTest = function () {
+          var svg = vector.querySelector('svg');
+          var rect = svg.getBoundingClientRect();
+          var result = {
+            state: state,
+            still: still,
+            viewport: { w: window.innerWidth, h: window.innerHeight },
+            svgRect: { x: rect.left, y: rect.top, w: rect.width, h: rect.height },
+            checks: {},
+            body: [],
+            decor: [],
+            empty: [],
+            failures: []
+          };
+          function toClient(x, y) {
+            return [rect.left + (x / 320) * rect.width, rect.top + (y / 380) * rect.height];
+          }
+          function probe(x, y) {
+            var pt = toClient(x, y);
+            var el = document.elementFromPoint(pt[0], pt[1]);
+            var hitEl = el && el.closest ? el.closest('[data-hit]') : null;
+            var inVector = !!(el && el.closest && el.closest('#pet-vector'));
+            return {
+              x: x,
+              y: y,
+              hit: !!(hitEl && inVector),
+              el: el ? el.tagName + (el.getAttribute && el.getAttribute('class') ? '.' + el.getAttribute('class') : '') : null,
+              hitGroup: hitEl ? hitEl.getAttribute('data-hit') : null
+            };
+          }
+
+          // 1) 结构检查
+          var hitGroups = svg.querySelectorAll('[data-hit]');
+          var hitBody = svg.querySelector('[data-hit="body"]');
+          var html = svg.outerHTML;
+          result.checks = {
+            hasSvg: !!svg,
+            svgClass: svg.getAttribute('class'),
+            viewBox: svg.getAttribute('viewBox'),
+            dataState: svg.getAttribute('data-state'),
+            dataStateMatch: svg.getAttribute('data-state') === state,
+            hitGroupCount: hitGroups.length,
+            hitGroupIsG: !!(hitBody && hitBody.tagName.toLowerCase() === 'g'),
+            hitGroupClass: hitBody ? hitBody.getAttribute('class') : null,
+            svgPointerEvents: getComputedStyle(svg).pointerEvents,
+            hitPointerEvents: hitBody ? getComputedStyle(hitBody).pointerEvents : null,
+            decorPointerEvents: getComputedStyle(svg.querySelector('.hk-decor')).pointerEvents,
+            sparklePointerEvents: getComputedStyle(svg.querySelector('.hk-sparkle, .hk-decor-item')).pointerEvents,
+            scripts: svg.querySelectorAll('script').length,
+            images: svg.querySelectorAll('image').length,
+            foreignObjects: svg.querySelectorAll('foreignObject').length,
+            textNodes: svg.querySelectorAll('text, tspan').length,
+            hrefs: svg.querySelectorAll('[href], [xlink\\:href]').length,
+            hasHttpRef: /https?:\/\//i.test(html.replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, '')),
+            hasExternalFont: /@font-face|font-family/i.test(html)
+          };
+
+          // 2) 主体探针
+          var body = BODY_PROBES[state] || [];
+          body.forEach(function (p) {
+            var r = probe(p[0], p[1]);
+            result.body.push(r);
+            if (!r.hit) result.failures.push('BODY miss @ ' + p[0] + ',' + p[1] + ' -> ' + r.el);
+          });
+
+          // 3) 装饰探针（来自 DOM 的 data-probe，设计坐标）
+          var decorItems = Array.prototype.slice.call(svg.querySelectorAll('[data-probe]'));
+          decorItems.forEach(function (item) {
+            var raw = item.getAttribute('data-probe') || '';
+            raw.split(';').forEach(function (pair) {
+              var xy = pair.split(',');
+              if (xy.length !== 2) return;
+              var x = parseFloat(xy[0]);
+              var y = parseFloat(xy[1]);
+              var r = probe(x, y);
+              r.group = (item.getAttribute('class') || '').trim();
+              r.decor = item.getAttribute('data-decor') || null;
+              result.decor.push(r);
+              if (r.hit) result.failures.push('DECOR hit @ ' + x + ',' + y + ' (' + r.group + ') -> ' + r.el);
+            });
+          });
+
+          // 4) 空白探针
+          EMPTY_PROBES.forEach(function (p) {
+            var r = probe(p[0], p[1]);
+            result.empty.push(r);
+            if (r.hit) result.failures.push('EMPTY hit @ ' + p[0] + ',' + p[1] + ' -> ' + r.el);
+          });
+
+          // 5) 样式/规范检查
+          if (result.checks.svgPointerEvents !== 'none') result.failures.push('svg pointer-events != none');
+          if (result.checks.hitPointerEvents !== 'auto') result.failures.push('[data-hit] pointer-events != auto');
+          if (result.checks.decorPointerEvents !== 'none') result.failures.push('decor pointer-events != none');
+          if (result.checks.hitGroupCount !== 1) result.failures.push('data-hit group count != 1');
+          if (result.checks.scripts || result.checks.images || result.checks.foreignObjects || result.checks.textNodes) result.failures.push('forbidden SVG element present');
+          if (result.checks.hrefs) result.failures.push('href present in SVG');
+          if (result.checks.hasHttpRef) result.failures.push('http(s) reference present in SVG');
+
+          result.ok = result.failures.length === 0;
+          return result;
+        };
+
+        // 动效信息：动画名、时长、关键帧属性（校验仅 transform/opacity）
+        window.__runArtAnimInfo = function () {
+          var svg = vector.querySelector('svg');
+          var allowed = { offset: 1, computedOffset: 1, easing: 1, composite: 1, transform: 1, opacity: 1 };
+          var anims = document.getAnimations();
+          var items = [];
+          var badProps = [];
+          anims.forEach(function (a) {
+            var target = a.effect && a.effect.target;
+            var name = a.animationName || (a.effect && a.effect.getKeyframes && '');
+            var timing = a.effect.getTiming();
+            var kf = a.effect.getKeyframes();
+            kf.forEach(function (k) {
+              Object.keys(k).forEach(function (prop) {
+                if (!allowed[prop]) badProps.push((name || 'anim') + ':' + prop);
+              });
+            });
+            items.push({
+              name: a.animationName || '(js)',
+              target: target ? target.tagName + (target.getAttribute && target.getAttribute('class') ? '.' + target.getAttribute('class') : '') : null,
+              duration: timing.duration,
+              iterations: timing.iterations === Infinity ? 'infinite' : timing.iterations,
+              playState: a.playState
+            });
+          });
+          var rootKf = [];
+          var rootAnim = null;
+          anims.forEach(function (a) {
+            if (a.effect && a.effect.target === svg) rootAnim = a;
+          });
+          if (rootAnim) {
+            rootKf = rootAnim.effect.getKeyframes().map(function (k) {
+              return { offset: k.offset, transform: k.transform, opacity: k.opacity };
+            });
+          }
+          return {
+            state: state,
+            rootAnimation: getComputedStyle(svg).animationName,
+            rootDuration: getComputedStyle(svg).animationDuration,
+            rootKeyframes: rootKf,
+            animationCount: anims.length,
+            items: items,
+            badProps: badProps,
+            reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches
+          };
+        };
+
+        window.__preview = { state: state, bg: bg, scale: scale, still: still };
+
+        if (q.get('hit') === '1') {
+          setTimeout(function () {
+            var res = window.__runArtHitTest();
+            var pre = document.createElement('pre');
+            pre.id = 'hit-out';
+            pre.textContent = JSON.stringify(res, null, 1);
+            document.body.appendChild(pre);
+          }, 120);
+        }
+      })();
+    </script>
+  </body>
+</html>

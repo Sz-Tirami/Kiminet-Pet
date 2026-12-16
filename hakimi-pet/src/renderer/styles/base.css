@@ -1,0 +1,198 @@
+/* Hakimi 桌宠 · 外壳基础样式（ui 负责）
+ * 职责：透明窗口布局、图层堆叠、图片 contain、光标、is-pulse 弹跳、sr-only、防拖拽视觉。
+ * 不写 SVG 美术/动画（art.css 负责；命中 pointer-events 规则也由 art.css 写）。
+ * 刻意不使用 -webkit-app-region（拖拽由 interaction.js 自实现，避免吞掉双击与 mouseleave）。
+ */
+
+/* ---------- 透明窗口基线（契约 §9） ---------- */
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  background: transparent;
+}
+
+body {
+  position: relative;
+  background: transparent;
+  -webkit-user-drag: none;
+}
+
+#pet-root,
+#pet-root * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+::selection {
+  background: transparent;
+}
+
+/* ---------- 根容器与舞台 ---------- */
+#pet-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+  outline: none;
+}
+
+.pet-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+
+/* ---------- 图层：矢量 / 外部图片共用铺满舞台 ---------- */
+.pet-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: transparent;
+}
+
+/* 矢量层：把 art.js 注入的 <svg viewBox="0 0 320 380"> 撑满舞台（布局，不涉及美术） */
+#pet-vector > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 外部皮肤图：等比完整显示并居中（契约 §8） */
+.pet-image {
+  object-fit: contain;
+  object-position: 50% 50%;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none; /* 命中由 hit-test.js 的 alpha 采样负责，图片本身不拦截 DOM 命中 */
+  -webkit-user-drag: none;
+  user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* hidden 属性优先于 .pet-layer 的 display:block（UA 的 [hidden] 规则优先级低于作者样式） */
+[hidden] {
+  display: none !important;
+}
+
+/* 数据源与显隐保持一致的兜底（正常由 skin-view.js 同步维护 hidden） */
+#pet-root[data-skin-source="external"] #pet-vector {
+  display: none;
+}
+
+#pet-root[data-skin-source="vector"] #pet-image {
+  display: none;
+}
+
+/* ---------- 光标状态 ---------- */
+body {
+  cursor: default;
+}
+
+body.pet-hover,
+body.pet-hover * {
+  cursor: grab;
+}
+
+body.is-dragging,
+body.is-dragging * {
+  cursor: grabbing !important;
+}
+
+/* ---------- 屏幕阅读器播报区（视觉隐藏，不参与命中/布局） ---------- */
+.sr-only {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  pointer-events: none;
+}
+
+/* ---------- 轻量互动反馈：弹跳（Ping / 双击默认反馈共用） ---------- */
+@keyframes hakimi-pet-pulse {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  30% {
+    transform: translateY(-4px) scale(1.025);
+  }
+  55% {
+    transform: translateY(0) scale(0.992);
+  }
+  75% {
+    transform: translateY(-2px) scale(1.008);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+#pet-root.is-pulse {
+  animation: hakimi-pet-pulse 460ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+  transform-origin: 50% 85%;
+  will-change: transform;
+}
+
+/* 减少动态效果：改为轻微的透明度闪光，仍有可感知反馈 */
+@keyframes hakimi-pet-pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.74;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #pet-root.is-pulse {
+    animation: hakimi-pet-pulse-soft 320ms ease-out both;
+    will-change: auto;
+  }
+}
+
+/* ---------- 拖拽期减负（interaction.js 拖拽中给 body 加 .is-dragging） ----------
+ * 拖拽时由主进程同步移动窗口，渲染层只需维持当前帧：
+ * 暂停 #pet-root 内全部动画/过渡，减少拖拽期间的合成与重绘开销。
+ * 仅冻结动效：不改变布局、不隐藏元素、不禁用 pointer-events（mouseup 需正常触发）。 */
+body.is-dragging #pet-root,
+body.is-dragging #pet-root *,
+body.is-dragging #pet-root *::before,
+body.is-dragging #pet-root *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+/* 拖拽中撤掉 is-pulse 与 .pet-svg 预提升的合成层提示，降低拖拽期合成开销 */
+body.is-dragging #pet-root,
+body.is-dragging #pet-root .pet-svg {
+  will-change: auto;
+}

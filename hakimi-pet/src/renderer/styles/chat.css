@@ -1,0 +1,772 @@
+/* ==========================================================================
+ * Hakimi 桌宠 · 迷你聊天框与傲娇气泡（模块 B）
+ * 说明：
+ *  - 承载层 #chat-layer 覆盖全窗但 pointer-events:none，不阻挡桌宠本体命中；
+ *    仅聊天 UI（[data-ui-interactive]）恢复 pointer-events:auto，点击由 hit-test / interaction 放行。
+ *  - 输入框固定窗口底部（bottom:10px，高 34px），不遮挡中心拖拽/双击区域；
+ *    四角 (5,5)/(314,374) 保持透明，left/right/bottom 预留 10px。
+ *  - 气泡 left/right:10px、bottom:52px、max-height:132px（文本区 110px 可滚轮阅读），淡入淡出仅使用 opacity/transform。
+ *  - 长回复舒适阅读：行高 1.6、细滚动条、overscroll 不透传、悬停（.is-hovered，由 chat-ui.js 维护）边框微亮。
+ *  - 字体只用系统 UI 字体，无远程资源 / @import / @font-face；不使用 -webkit-app-region。
+ * ========================================================================== */
+
+.chat-layer {
+  --chat-bg: rgba(40, 34, 78, 0.94);
+  --chat-bg-strong: rgba(50, 42, 98, 0.97);
+  --chat-border: rgba(186, 176, 255, 0.55);
+  --chat-border-focus: rgba(255, 160, 220, 0.95);
+  --chat-text: #f7f5ff;
+  --chat-text-soft: rgba(236, 232, 255, 0.72);
+  --chat-accent: #ff8fc7;
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-size: 13px;
+  color: var(--chat-text);
+  cursor: default;
+}
+
+/* 仅可见的可交互 UI 参与命中；隐藏元素由 [hidden] { display:none !important } 排除 */
+[data-ui-interactive] {
+  pointer-events: auto;
+}
+
+/* ---------- 输入表单（窗口底部） ---------- */
+#chat-form {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  box-sizing: border-box;
+  font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+}
+
+#chat-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--chat-border);
+  border-radius: 10px;
+  background: rgba(38, 32, 74, 0.9);
+  color: var(--chat-text);
+  caret-color: var(--chat-accent);
+  font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 32px;
+  outline: none;
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 4px 14px rgba(10, 8, 28, 0.35);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+#chat-input::placeholder {
+  color: var(--chat-text-soft);
+}
+
+#chat-input:hover {
+  border-color: rgba(206, 196, 255, 0.72);
+}
+
+#chat-input:focus {
+  border-color: var(--chat-border-focus);
+  background: var(--chat-bg-strong);
+  box-shadow: 0 0 0 2px rgba(255, 143, 199, 0.22), 0 4px 14px rgba(10, 8, 28, 0.4);
+}
+
+#chat-input:disabled {
+  opacity: 0.62;
+  cursor: progress;
+}
+
+/* 小眼睛识图开关（Task 2.2）：紧凑方形按钮，点亮态粉色发光；未点亮时低调半透明 */
+#chat-vision-btn {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--chat-border);
+  border-radius: 10px;
+  background: rgba(38, 32, 74, 0.9);
+  color: rgba(236, 232, 255, 0.72);
+  cursor: pointer;
+  outline: none;
+  -webkit-user-select: none;
+  user-select: none;
+  box-shadow: 0 4px 14px rgba(10, 8, 28, 0.35);
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+#chat-vision-btn:hover {
+  border-color: rgba(206, 196, 255, 0.78);
+  color: #ffffff;
+}
+
+#chat-vision-btn:focus-visible {
+  outline: 2px solid rgba(255, 186, 228, 0.95);
+  outline-offset: 1px;
+}
+
+#chat-vision-btn.is-armed,
+#chat-vision-btn[aria-pressed="true"] {
+  border-color: rgba(255, 186, 228, 0.95);
+  background: linear-gradient(135deg, rgba(143, 123, 255, 0.92) 0%, rgba(255, 138, 196, 0.92) 100%);
+  color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 143, 199, 0.22), 0 4px 14px rgba(10, 8, 28, 0.4);
+}
+
+#chat-vision-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+#chat-send {
+  flex: 0 0 auto;
+  min-width: 56px;
+  height: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 180, 226, 0.65);
+  border-radius: 10px;
+  background: linear-gradient(135deg, #8f7bff 0%, #ff8ac4 100%);
+  color: #ffffff;
+  font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  line-height: 1;
+  cursor: pointer;
+  outline: none;
+  -webkit-user-select: none;
+  user-select: none;
+  box-shadow: 0 4px 14px rgba(10, 8, 28, 0.4);
+  transition: filter 0.18s ease, transform 0.12s ease, opacity 0.18s ease;
+}
+
+#chat-send:hover {
+  filter: brightness(1.08);
+}
+
+#chat-send:active {
+  transform: scale(0.97);
+}
+
+#chat-send:focus-visible {
+  outline: 2px solid rgba(255, 186, 228, 0.95);
+  outline-offset: 1px;
+}
+
+#chat-send:disabled {
+  opacity: 0.55;
+  cursor: default;
+  filter: none;
+  transform: none;
+}
+
+#chat-form.is-sending #chat-input {
+  border-color: rgba(255, 160, 220, 0.45);
+}
+
+/* ---------- 傲娇气泡 ---------- */
+#chat-bubble {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 52px;
+  box-sizing: border-box;
+  max-height: 132px;
+  margin: 0;
+  padding: 10px 30px 10px 12px;
+  border: 1px solid var(--chat-border);
+  border-radius: 14px 14px 14px 4px;
+  background: linear-gradient(160deg, rgba(56, 46, 108, 0.95) 0%, rgba(36, 30, 74, 0.96) 100%);
+  color: var(--chat-text);
+  font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: left;
+  box-shadow: 0 6px 18px rgba(10, 8, 30, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  will-change: opacity, transform;
+}
+
+/* 悬停阅读态（chat-ui.js 在 mouseenter/mouseleave 时切换 is-hovered，并暂停自动隐藏） */
+#chat-bubble.is-hovered {
+  border-color: rgba(214, 204, 255, 0.78);
+  box-shadow: 0 6px 18px rgba(10, 8, 30, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.07) inset;
+}
+
+/* 小尾巴：指向下方的桌宠 */
+#chat-bubble::after {
+  content: "";
+  position: absolute;
+  left: 20px;
+  bottom: -6px;
+  width: 11px;
+  height: 11px;
+  background: rgba(37, 30, 77, 0.96);
+  border-right: 1px solid var(--chat-border);
+  border-bottom: 1px solid var(--chat-border);
+  border-bottom-right-radius: 2px;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+#chat-bubble.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+#chat-bubble-text {
+  display: block;
+  max-height: 110px;
+  padding-right: 2px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  cursor: default;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 170, 220, 0.5) transparent;
+}
+
+#chat-bubble-text::-webkit-scrollbar {
+  width: 6px;
+}
+
+#chat-bubble-text::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#chat-bubble-text::-webkit-scrollbar-thumb {
+  background: rgba(255, 170, 220, 0.5);
+  border-radius: 3px;
+}
+
+#chat-bubble-text::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 186, 228, 0.72);
+}
+
+#chat-bubble-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(244, 240, 255, 0.82);
+  font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease, opacity 0.18s ease;
+}
+
+#chat-bubble-close:hover {
+  background: rgba(255, 140, 196, 0.3);
+  color: #ffffff;
+}
+
+#chat-bubble-close:active {
+  transform: scale(0.92);
+}
+
+#chat-bubble-close:focus-visible {
+  outline: 2px solid rgba(255, 186, 228, 0.95);
+  outline-offset: 1px;
+}
+
+/* ---------- 减少动效：去掉位移与过渡，仅保留透明度切换 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  #chat-bubble,
+  #chat-bubble.is-visible {
+    transform: none;
+    transition: opacity 0.12s linear;
+    will-change: auto;
+  }
+
+  #chat-input,
+  #chat-send,
+  #chat-vision-btn,
+  #chat-bubble-close {
+    transition: opacity 0.12s linear;
+  }
+
+  #chat-send:active,
+  #chat-bubble-close:active {
+    transform: none;
+  }
+}
+
+/* ---------- 小尺寸窗口（50% 缩放约 160×190；220px 断点兼顾 50%~65% 缩放） ----------
+ * 等比收紧边距/高度/字号/圆角：160×190 下输入框不裁切、气泡不溢出顶部且文字可读。
+ * 仅覆盖尺寸与间距，不触碰 [hidden] 显隐逻辑。 */
+@media (max-width: 220px) {
+  .chat-layer {
+    font-size: 11px;
+  }
+
+  #chat-form {
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    height: 28px;
+    gap: 4px;
+  }
+
+  #chat-input {
+    padding: 0 5px;
+    border-radius: 8px;
+    font-size: 11px;
+    line-height: 26px;
+    box-shadow: 0 2px 8px rgba(10, 8, 28, 0.35);
+  }
+
+  #chat-input::placeholder {
+    font-size: 10px;
+  }
+
+  #chat-input:focus {
+    box-shadow: 0 0 0 1px rgba(255, 143, 199, 0.3), 0 2px 8px rgba(10, 8, 28, 0.4);
+  }
+
+  #chat-vision-btn {
+    width: 28px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(10, 8, 28, 0.35);
+  }
+
+  #chat-vision-btn svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  #chat-send {
+    min-width: 38px;
+    padding: 0 6px;
+    border-radius: 8px;
+    font-size: 11px;
+    letter-spacing: 0.2px;
+    box-shadow: 0 2px 8px rgba(10, 8, 28, 0.4);
+  }
+
+  #chat-send:focus-visible,
+  #chat-bubble-close:focus-visible {
+    outline-width: 1px;
+    outline-offset: 0;
+  }
+
+  #chat-bubble {
+    left: 6px;
+    right: 6px;
+    bottom: 42px;
+    max-height: 104px;
+    padding: 8px 26px 8px 10px;
+    border-radius: 10px 10px 10px 3px;
+    font-size: 11px;
+    line-height: 1.45;
+    box-shadow: 0 3px 10px rgba(10, 8, 30, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  }
+
+  #chat-bubble::after {
+    left: 16px;
+    bottom: -5px;
+    width: 9px;
+    height: 9px;
+    border-bottom-right-radius: 1px;
+  }
+
+  #chat-bubble-text {
+    max-height: 84px;
+    line-height: 1.45;
+  }
+
+  #chat-bubble-close {
+    top: 3px;
+    right: 3px;
+    width: 18px;
+    height: 18px;
+    font-size: 13px;
+  }
+}
+
+/* ==========================================================================
+ * Task 3.1：口语闹钟常驻提醒浮层
+ *  - 承载层 #alarm-layer 覆盖全窗但 pointer-events:none，不阻挡桌宠本体与聊天 UI；
+ *  - #alarm-banner 声明 data-ui-interactive（上方全局规则已恢复 pointer-events:auto），
+ *    仅卡片区域可点击，「收到啦」按钮由 alarm-ui.js 通过事件委托处理；
+ *  - 绝不自动消失：显隐只由 alarm-ui.js 根据 ringing 闹钟列表控制 [hidden]。
+ * ========================================================================== */
+.alarm-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+  color: #fff8fc;
+}
+
+.alarm-banner {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  right: 8px;
+  max-height: 64%;
+  box-sizing: border-box;
+  padding: 7px 8px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 170, 214, 0.85);
+  background: linear-gradient(160deg, rgba(74, 42, 112, 0.97), rgba(44, 30, 86, 0.97));
+  box-shadow: 0 8px 22px rgba(18, 10, 44, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: default;
+  overflow: hidden;
+  animation: hk-alarm-pop 0.22s ease-out;
+}
+
+.alarm-banner[hidden] {
+  display: none !important;
+}
+
+.alarm-banner-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #ffd9ec;
+}
+
+.alarm-banner-bell {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.alarm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 175, 215, 0.55) transparent;
+}
+
+.alarm-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 7px;
+  border-radius: 9px;
+  background: rgba(28, 18, 58, 0.62);
+  border: 1px solid rgba(255, 190, 224, 0.28);
+}
+
+.alarm-item-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.alarm-item-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #ffffff;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.alarm-item-time {
+  margin: 2px 0 0;
+  font-size: 10px;
+  line-height: 1.2;
+  color: rgba(236, 226, 255, 0.72);
+}
+
+.alarm-ack-btn {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0 10px;
+  min-width: 54px;
+  height: 28px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: linear-gradient(180deg, #ff9fd0, #f26fb4);
+  color: #3a1140;
+  font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 26px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 3px 8px rgba(20, 8, 44, 0.4);
+  transition: transform 0.12s ease, filter 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.alarm-ack-btn:hover {
+  filter: brightness(1.06);
+}
+
+.alarm-ack-btn:active {
+  transform: scale(0.96);
+}
+
+.alarm-ack-btn:focus-visible {
+  outline: 2px solid #ffe6f3;
+  outline-offset: 1px;
+}
+
+@keyframes hk-alarm-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alarm-banner {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+ * Task 3.2：防摸鱼炸毛常驻警告浮层
+ *  - 承载层 #hiss-layer 固定底部且 pointer-events:none，不阻挡桌宠本体与聊天 UI；
+ *  - #hiss-banner 声明 data-ui-interactive（上方全局规则已恢复 pointer-events:auto），仅卡片可点；
+ *  - 与顶部 #alarm-banner 互不遮挡：二者同屏时由 .hiss-active 收窄顶部闹钟卡片最大高度；
+ *  - 绝不自动消失：显隐只由 study-guard-ui.js 根据主进程事件 / 状态控制 [hidden]。
+ * ========================================================================== */
+.hiss-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+  color: #fff5f8;
+}
+
+.hiss-banner {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 6px;
+  max-height: 46%;
+  box-sizing: border-box;
+  padding: 8px 9px 9px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 128, 156, 0.95);
+  background: linear-gradient(160deg, rgba(84, 24, 62, 0.97), rgba(48, 18, 58, 0.97));
+  box-shadow: 0 8px 22px rgba(24, 8, 32, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: default;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: hk-hiss-pop 0.22s ease-out;
+}
+
+.hiss-banner[hidden] {
+  display: none !important;
+}
+
+.hiss-banner.is-level-2 {
+  border-color: #ff3b5c;
+  background: linear-gradient(160deg, rgba(112, 22, 44, 0.98), rgba(60, 12, 40, 0.98));
+  box-shadow: 0 8px 24px rgba(60, 6, 20, 0.62), 0 0 0 1px rgba(255, 190, 200, 0.16) inset;
+  animation: hk-hiss-pop 0.2s ease-out, hk-hiss-shake 0.34s ease-in-out 2;
+}
+
+.hiss-banner-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #ffd0dc;
+}
+
+.hiss-banner.is-level-2 .hiss-banner-head {
+  color: #ffb3c2;
+}
+
+.hiss-banner-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.hiss-fish {
+  margin: 0;
+  padding: 3px 6px;
+  border-radius: 7px;
+  background: rgba(28, 10, 36, 0.55);
+  border: 1px dashed rgba(255, 160, 180, 0.42);
+  font-size: 10px;
+  line-height: 1.35;
+  color: #ffe1e8;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.hiss-text {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #ffffff;
+  word-break: break-word;
+}
+
+.hiss-apologize-btn {
+  align-self: stretch;
+  margin: 3px 0 0;
+  padding: 0 10px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: linear-gradient(180deg, #ffb36b, #ff6f91);
+  color: #3a0d26;
+  font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 28px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 3px 9px rgba(30, 6, 22, 0.45);
+  transition: transform 0.12s ease, filter 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hiss-apologize-btn:hover {
+  filter: brightness(1.06);
+}
+
+.hiss-apologize-btn:active {
+  transform: scale(0.96);
+}
+
+.hiss-apologize-btn:focus-visible {
+  outline: 2px solid #ffe6ee;
+  outline-offset: 1px;
+}
+
+/* 炸毛卡片显示时收窄顶部闹钟卡片，保证两者同屏互不遮挡 */
+#pet-root.hiss-active .alarm-banner {
+  max-height: 38%;
+}
+
+@keyframes hk-hiss-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes hk-hiss-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-3px);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+  75% {
+    transform: translateX(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hiss-banner,
+  .hiss-banner.is-level-2 {
+    animation: none;
+  }
+
+  .hiss-apologize-btn {
+    transition: opacity 0.12s linear;
+  }
+
+  .hiss-apologize-btn:active {
+    transform: none;
+  }
+}
+
+
+/* Task 5.2：免打扰结束后逐条回放的错过提醒卡片（复用闹钟气泡浅色玻璃拟态） */
+.dnd-banner {
+  margin-top: 8px;
+}
+.dnd-reminder-item {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(139, 92, 246, 0.22);
+  margin-bottom: 8px;
+}
+.dnd-banner .alarm-ack-btn {
+  display: block;
+  width: 100%;
+}
