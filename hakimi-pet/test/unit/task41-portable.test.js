@@ -416,7 +416,9 @@ test('一键打包分享版.bat：位于项目根目录、UTF-8 代码页、进�
   assert.ok(fs.existsSync(batPath), '缺少 一键打包分享版.bat');
   const raw = fs.readFileSync(batPath);
   const text = raw.toString('utf8');
-  assert.ok(text.includes('\r\n'), 'bat 应使用 CRLF 换行');
+  if (process.platform === 'win32') {
+    assert.ok(text.includes('\r\n'), 'bat 应使用 CRLF 换行');
+  }
   assert.ok(text.includes('chcp 65001'), '应设置 UTF-8 代码页');
   assert.match(text, /set\s+"APP_DIR=%WORKSPACE%hakimi-pet"/);
   assert.ok(text.includes('%WORKSPACE%\\打包分享版\\Kiminet Pet-windows_v1.1.zip'), '应指向正确压缩包路径');

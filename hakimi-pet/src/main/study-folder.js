@@ -39,6 +39,23 @@ const FORBIDDEN_SEGMENTS = Object.freeze([
   'appdata',
   'system32',
 ]);
+const FORBIDDEN_POSIX_ROOTS = Object.freeze([
+  '/bin',
+  '/boot',
+  '/dev',
+  '/etc',
+  '/lib',
+  '/lib64',
+  '/nix',
+  '/proc',
+  '/root',
+  '/run',
+  '/sbin',
+  '/srv',
+  '/sys',
+  '/usr',
+  '/var',
+]);
 const SAFETY_NOTICE = '物理禁止删除，覆写自动留 .bak 备份';
 
 function isPlainObject(value) {
@@ -115,6 +132,13 @@ function validateFolderPath(folderPath) {
         return { ok: false, error: 'system-directory', message: '系统目录和程序目录不能作为学习文件夹哦。' };
       }
     }
+    if (resolved.startsWith('/')) {
+      for (const sysRoot of FORBIDDEN_POSIX_ROOTS) {
+        if (resolved === sysRoot || resolved.startsWith(`${sysRoot}/`)) {
+          return { ok: false, error: 'system-directory', message: '系统目录和程序目录不能作为学习文件夹哦。' };
+        }
+      }
+    }
   }
   let stat = null;
   try {
@@ -137,7 +161,10 @@ function isInsideRoot(root, target) {
   const targetResolved = path.resolve(target);
   if (targetResolved === rootResolved) return false;
   const prefix = rootResolved.endsWith(path.sep) ? rootResolved : rootResolved + path.sep;
-  return targetResolved.toLowerCase().startsWith(prefix.toLowerCase());
+  if (process.platform === 'win32') {
+    return targetResolved.toLowerCase().startsWith(prefix.toLowerCase());
+  }
+  return targetResolved.startsWith(prefix);
 }
 
 // ------------------------------------------------------------------ DOCX 纯 JS 解析

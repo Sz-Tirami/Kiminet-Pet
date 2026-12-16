@@ -24,6 +24,7 @@ const MENU_LABELS = Object.freeze({
   show: '显示桌宠',
   alwaysOnTop: '窗口置顶',
   studyMode: '学习监督模式',
+  clickThrough: '鼠标穿透模式',
   dnd: '🌙 免打扰模式',
   settings: '基础设置',
   quit: '安全退出',
@@ -49,6 +50,7 @@ function createTrayManager(options) {
   const petControls = opts.petControls || {};
   const openSettings = typeof opts.openSettings === 'function' ? opts.openSettings : null;
   const dndManager = opts.dndManager && typeof opts.dndManager.getState === 'function' ? opts.dndManager : null;
+  const enableClickThroughToggle = opts.enableClickThroughToggle === true;
 
   let injectedElectron = isPlainObject(opts.electron) || (opts.electron && typeof opts.electron === 'object') ? opts.electron : null;
   let tray = null;
@@ -156,6 +158,21 @@ function createTrayManager(options) {
       },
     };
 
+    const clickThroughChecked =
+      typeof petControls.isClickThrough === 'function' ? !!petControls.isClickThrough() : false;
+    const clickThroughItem = enableClickThroughToggle
+      ? {
+          label: MENU_LABELS.clickThrough,
+          type: 'checkbox',
+          checked: clickThroughChecked,
+          click: (menuItem) => {
+            const next = !!(menuItem && menuItem.checked);
+            safePetCall('setClickThrough', next);
+            refresh();
+          },
+        }
+      : null;
+
     const dndItem = buildDndItem();
 
     const settingsItem = {
@@ -197,7 +214,10 @@ function createTrayManager(options) {
       },
     };
 
-    return [toggleItem, alwaysOnTopItem, studyModeItem, dndItem, settingsItem, quitItem];
+    const items = [toggleItem, alwaysOnTopItem, studyModeItem];
+    if (clickThroughItem) items.push(clickThroughItem);
+    items.push(dndItem, settingsItem, quitItem);
+    return items;
   }
 
   /** 构建「🌙 免打扰模式」子菜单：未开启时列出 0.5/1/2/4 小时，开启中显示提前结束与剩余分钟。 */

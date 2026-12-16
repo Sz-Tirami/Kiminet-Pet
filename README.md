@@ -30,7 +30,15 @@
 2. 双击文件夹里的 `基米奈桌宠.exe` 即可启动；
 3. 左键双击桌宠（或右键右下角托盘图标 → `基础设置`），在「大脑与人设」栏填入你自己的接口地址、密钥与模型名即可开始聊天。
 
-### 方式二：从源码运行（开发者）
+### 方式二：Linux / NixOS（含 niri 支持）
+Linux 与 NixOS（支持 Flake 一键运行及 niri `window-rule` / `$NIRI_SOCKET` 原生防摸鱼与无弹窗截屏）请见：[Linux / NixOS 使用指南](./docs/LINUX_NIXOS.md)。
+
+```bash
+# NixOS Flake 一键运行
+nix run github:Sz-Tirami/Kiminet-Pet
+```
+
+### 方式三：从源码运行（开发者）
 > 需要 Windows 10/11 (x64) 与 Node.js 18+
 
 ```bash
