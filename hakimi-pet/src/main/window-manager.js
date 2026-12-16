@@ -59,6 +59,12 @@ function createWindowManager(options) {
   const isDev = !!opts.isDev;
   const isSelfTest = !!opts.isSelfTest;
   const isolateMouse = !!opts.isolateMouse;
+  const isLinuxWayland =
+    typeof opts.isLinuxWayland === 'boolean'
+      ? opts.isLinuxWayland
+      : process.platform === 'linux' && Boolean(process.env.WAYLAND_DISPLAY);
+  const compactWindow =
+    typeof opts.compactWindow === 'boolean' ? opts.compactWindow : isLinuxWayland && !isSelfTest;
 
   if (!settingsStore) throw new TypeError('createWindowManager: settingsStore 必填');
 
@@ -80,6 +86,7 @@ function createWindowManager(options) {
   let dragController = null;
   let ignoreMouse = true;
   let ignoreSetCalls = 0;
+  let clickThroughMode = false;
   let frozenCursor = null;
   let secondInstanceCount = 0;
   let pendingPing = false;
@@ -263,6 +270,15 @@ function createWindowManager(options) {
     return SCALE_DEFAULT;
   }
 
+  function computeTargetSize(base, scale) {
+    const scaled = computeScaledSize(base, scale);
+    if (!compactWindow) return scaled;
+    return {
+      width: Math.max(160, Math.round(scaled.width * 0.85)),
+      height: Math.max(190, Math.round(scaled.height * 0.84)),
+    };
+  }
+
   /** 当前窗口应保持的尺寸（已含缩放；窗口未创建时回落配置 × 缩放）。 */
   function targetWindowSize() {
     if (windowSize) return { width: windowSize.width, height: windowSize.height };
@@ -276,7 +292,7 @@ function createWindowManager(options) {
       }
     }
     const base = baseWindowSize();
-    return computeScaledSize(base, currentScale);
+    return computeTargetSize(base, currentScale);
   }
 
   /** 当前缩放比例。 */
@@ -296,7 +312,7 @@ function createWindowManager(options) {
     }
     currentScale = normalized;
     const base = baseWindowSize();
-    const newSize = computeScaledSize(base, normalized);
+    const newSize = computeTargetSize(base, normalized);
     windowSize = { width: newSize.width, height: newSize.height };
     const w = getWindow();
     if (!w) {
@@ -440,7 +456,7 @@ function createWindowManager(options) {
   }
 
   function startCursorWatch() {
-    if (isolateMouse || cursorWatchTimer) return;
+    if (isolateMouse || isLinuxWayland || cursorWatchTimer) return;
     cursorWatchTimer = setInterval(cursorWatchTick, 33);
     if (cursorWatchTimer && typeof cursorWatchTimer.unref === 'function') cursorWatchTimer.unref();
   }
@@ -456,8 +472,13 @@ function createWindowManager(options) {
       return true;
     }
     try {
-      if (ignore) w.setIgnoreMouseEvents(true, { forward: true });
-      else w.setIgnoreMouseEvents(false);
+      if (isLinuxWayland) {
+        if (clickThroughMode) w.setIgnoreMouseEvents(true, { forward: false });
+        else w.setIgnoreMouseEvents(false);
+      } else {
+        if (ignore) w.setIgnoreMouseEvents(true, { forward: true });
+        else w.setIgnoreMouseEvents(false);
+      }
       if (countCall) ignoreSetCalls += 1;
       return true;
     } catch (err) {
@@ -476,9 +497,44 @@ function createWindowManager(options) {
     if (desired === ignoreMouse) {
       return { ignore: ignoreMouse, changed: false };
     }
+    if (isLinuxWayland && !isolateMouse) {
+      // Wayland 下不支持 forward:true，普通悬停不切换 OS 穿透，避免窗口被锁死在 1x1 区域
+      const targetIgnore = clickThroughMode;
+      if (targetIgnore === ignoreMouse) {
+        return { ignore: ignoreMouse, changed: false };
+      }
+      ignoreMouse = targetIgnore;
+      applyIgnoreToWindow(targetIgnore, true);
+      return { ignore: ignoreMouse, changed: true };
+    }
     ignoreMouse = desired;
     applyIgnoreToWindow(desired, true);
     return { ignore: ignoreMouse, changed: true };
+  }
+
+  /** 切换显式鼠标穿透模式（主要供 Linux Wayland 托盘 / SIGUSR1 使用）。 */
+  function setClickThrough(enabled) {
+    const next = typeof enabled === 'boolean' ? enabled : !clickThroughMode;
+    const changed = next !== clickThroughMode;
+    clickThroughMode = next;
+    ignoreMouse = isLinuxWayland ? next : ignoreMouse;
+    if (!isolateMouse) {
+      const w = getWindow();
+      if (w) {
+        try {
+          if (next) w.setIgnoreMouseEvents(true, { forward: false });
+          else w.setIgnoreMouseEvents(false);
+          ignoreSetCalls += 1;
+        } catch (err) {
+          console.warn(`[Hakimi] 切换穿透模式失败：${err && err.message ? err.message : err}`);
+        }
+      }
+    }
+    return { ok: true, clickThrough: clickThroughMode, changed };
+  }
+
+  function isClickThrough() {
+    return !!clickThroughMode;
   }
 
   // ------------------------------------------------------ 坐标夹紧 / 显示器回正
@@ -646,6 +702,10 @@ function createWindowManager(options) {
   function startDrag() {
     const w = getWindow();
     if (!w) return getWindowPosition() || { x: 0, y: 0 };
+    if (isLinuxWayland && !isolateMouse) {
+      // Wayland 客户端无法读取全局光标坐标或通过 setBounds 移动窗口；请使用合成器快捷键拖动（如 niri Mod+左键）
+      return getWindowPosition() || { x: 0, y: 0 };
+    }
     if (dragging && dragController && dragController.isActive()) {
       return dragController.getLastPosition() || getWindowPosition() || { x: 0, y: 0 };
     }
@@ -910,7 +970,18 @@ function createWindowManager(options) {
   }
 
   function handleDidFinishLoad() {
-    if (!getWindow()) return;
+    const w = getWindow();
+    if (!w) return;
+    if (compactWindow && w.webContents && !w.webContents.isDestroyed()) {
+      try {
+        w.webContents.executeJavaScript(
+          "try{document.body&&document.body.classList.add('platform-linux-compact')}catch(e){}",
+          true
+        ).catch(() => {});
+      } catch (_) {
+        // ignore
+      }
+    }
     if (!shown) {
       if (fallbackShowTimer) clearTimeout(fallbackShowTimer);
       fallbackShowTimer = setTimeout(() => {
@@ -953,7 +1024,7 @@ function createWindowManager(options) {
     const settings = settingsStore.getSettings();
     currentScale = readStoredScale();
     const baseSize = { width: settings.window.width, height: settings.window.height };
-    const size = computeScaledSize(baseSize, currentScale);
+    const size = computeTargetSize(baseSize, currentScale);
     windowSize = { width: size.width, height: size.height };
     const displays = screen.getAllDisplays();
     const saved = settingsStore.getWindowState();
@@ -1013,10 +1084,14 @@ function createWindowManager(options) {
       if (corrected) lastSavedPosition = corrected;
     }
 
-    // 初始：鼠标穿透（forward 便于渲染层收到 mousemove 做命中判断）
-    // 先调用一次；ready-to-show 显示后再应用一次以确保 OS 层生效（见 showWindow）。
-    ignoreMouse = true;
-    applyIgnoreToWindow(true, true);
+    // 初始：Windows/X11 为鼠标穿透（forward）；Linux Wayland 下由于不支持 forward:true，默认可点击交互（可通过托盘切换穿透模式）
+    if (isLinuxWayland && !isolateMouse) {
+      ignoreMouse = !!clickThroughMode;
+      applyIgnoreToWindow(ignoreMouse, true);
+    } else {
+      ignoreMouse = true;
+      applyIgnoreToWindow(true, true);
+    }
     if (isolateMouse) {
       // OS 层保持「完全穿透 + 不转发」：真实鼠标不会进入渲染层，合成事件仍由 sendInputEvent 直接投递
       try {
@@ -1236,6 +1311,10 @@ function createWindowManager(options) {
     handleSecondInstance,
     getSecondInstanceCount,
     setIgnoreMouse,
+    setClickThrough,
+    isClickThrough,
+    isLinuxWayland,
+    compactWindow,
     setAlwaysOnTop,
     applyAlwaysOnTop,
     isPetVisible,

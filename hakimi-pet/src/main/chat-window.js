@@ -203,7 +203,7 @@ function buildChatWindowOptions(preloadPath, isDev, size) {
     fullscreenable: false,
     hasShadow: false,
     show: false,
-    movable: false,
+    movable: process.platform === 'linux' && Boolean(process.env.WAYLAND_DISPLAY),
     focusable: true,
     autoHideMenuBar: true,
     webPreferences: {

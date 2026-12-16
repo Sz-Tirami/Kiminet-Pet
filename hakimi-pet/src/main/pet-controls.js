@@ -318,6 +318,34 @@ function createPetControls(options) {
     return { ok: true, state };
   }
 
+  /** 读取是否处于鼠标穿透模式。 */
+  function isClickThrough() {
+    if (typeof windowManager.isClickThrough === 'function') {
+      try {
+        return !!windowManager.isClickThrough();
+      } catch (err) {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  /** 设置或切换鼠标穿透模式（Linux Wayland 下使用）。 */
+  function setClickThrough(enabled) {
+    const res = invokeWindowManager('setClickThrough', enabled);
+    const state = getState();
+    notifyChange(state);
+    return {
+      ok: true,
+      clickThrough: res && typeof res.clickThrough === 'boolean' ? res.clickThrough : isClickThrough(),
+      state,
+    };
+  }
+
+  function toggleClickThrough() {
+    return setClickThrough(!isClickThrough());
+  }
+
   /** 安全退出（内部会保存坐标并退出）。 */
   function quit() {
     if (typeof windowManager.quitSafely !== 'function') {
@@ -339,6 +367,9 @@ function createPetControls(options) {
     setScale,
     setAlwaysOnTop,
     setStudyMode,
+    isClickThrough,
+    setClickThrough,
+    toggleClickThrough,
     toggleVisibility,
     bringToFront,
     quit,

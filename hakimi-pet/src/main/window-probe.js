@@ -10,8 +10,11 @@
  *   每 2 秒只读获取一次当前窗口标题列表（零截图、零磁盘 IO、零联网）。
  * - Windows 上 getSources 按 Z-order（最顶层优先）返回窗口，过滤掉空标题、桌宠自身窗口及系统壳层杂项窗口后，
  *   取第一条作为当前前台活跃窗口送给 study-guard 判定。
- * - 依赖可注入（getSources / setInterval / clearInterval / 回调），纯 Node 单测可脱离 Electron 完整验证。
+ * - Linux + niri 会话下通过纯 Node Unix Socket（niri-ipc.js → $NIRI_SOCKET）读取 FocusedWindow，零子进程、零 Portal 弹窗。
+ * - 依赖可注入（getSources / queryFocusedWindow / setInterval / clearInterval / 回调），纯 Node 单测可脱离 Electron 完整验证。
  */
+
+const niriIpc = require('./niri-ipc.js');
 
 const PROBE_INTERVAL_MS = 2000;
 const MAX_CONSECUTIVE_ERRORS_DEFAULT = 5;
@@ -19,6 +22,7 @@ const MAX_CONSECUTIVE_ERRORS_DEFAULT = 5;
 // 过滤桌宠自身窗口与 Windows 系统不可见壳层窗口，避免把桌宠自己或桌面壳层误当作用户窗口
 const IGNORED_TITLE_PATTERNS = Object.freeze([
   /kiminet/i,
+  /^kiminet-pet$/i,
   /hakimi/i,
   /基米奈/,
   /^program manager$/i,
@@ -140,26 +144,55 @@ function createWindowProbe(options) {
     return resolveDefaultGetSources();
   }
 
+  function getNiriQueryFn() {
+    if (typeof opts.getSources === 'function') return null;
+    if (typeof opts.queryFocusedWindow === 'function') return opts.queryFocusedWindow;
+    if (niriIpc.isNiriSession({ platform: opts.platform, env: opts.env })) {
+      return () => niriIpc.queryFocusedWindow({ env: opts.env });
+    }
+    return null;
+  }
+
   async function pollOnce() {
     if (!running || inFlight) return null;
-    const fetchSources = getSourcesFn();
-    if (typeof fetchSources !== 'function') {
+    const niriQuery = getNiriQueryFn();
+    const fetchSources = niriQuery ? null : getSourcesFn();
+    if (!niriQuery && typeof fetchSources !== 'function') {
       return null;
     }
 
     inFlight = true;
     stats.pollCount += 1;
     try {
-      const sources = await Promise.resolve(
-        fetchSources({
-          types: ['window'],
-          thumbnailSize: { width: 0, height: 0 },
-          fetchWindowIcons: false,
-        })
-      );
-      if (!running) return null;
+      let picked = null;
+      if (niriQuery) {
+        const res = await Promise.resolve(niriQuery());
+        if (!running) return null;
+        if (res && res.ok === false) {
+          throw new Error(res.error || 'niri-query-failed');
+        }
+        const fw = res && res.window ? res.window : null;
+        const title = fw && typeof fw.title === 'string' ? fw.title.trim() : '';
+        const processName = fw && typeof fw.processName === 'string' ? fw.processName.trim() : '';
+        if (
+          (title || processName) &&
+          !isIgnoredWindowTitle(title) &&
+          !isIgnoredWindowTitle(processName)
+        ) {
+          picked = { processName, title };
+        }
+      } else {
+        const sources = await Promise.resolve(
+          fetchSources({
+            types: ['window'],
+            thumbnailSize: { width: 0, height: 0 },
+            fetchWindowIcons: false,
+          })
+        );
+        if (!running) return null;
+        picked = pickForegroundWindow(sources);
+      }
       consecutiveErrors = 0;
-      const picked = pickForegroundWindow(sources);
       const sample = {
         processName: picked ? picked.processName : '',
         title: picked ? picked.title : '',

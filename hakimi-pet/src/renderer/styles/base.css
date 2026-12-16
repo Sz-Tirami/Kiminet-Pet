@@ -59,6 +59,12 @@ body {
   background: transparent;
 }
 
+/* Linux Wayland 紧凑模式：缩放舞台以贴合立绘边缘，减少透明窗占区 */
+body.platform-linux-compact .pet-stage {
+  transform: scale(1.12);
+  transform-origin: 50% 52%;
+}
+
 /* ---------- 图层：矢量 / 外部图片共用铺满舞台 ---------- */
 .pet-layer {
   position: absolute;

@@ -14,6 +14,7 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const electron = require('electron');
 const { app } = electron;
@@ -41,6 +42,7 @@ const { createStudyGuard } = require('./study-guard.js');
 const { createStudyPlan } = require('./study-plan.js');
 const { createStudyFolder } = require('./study-folder.js');
 const { createDndManager } = require('./dnd-manager.js');
+const niriIpc = require('./niri-ipc.js');
 
 const APP_ROOT = path.resolve(__dirname, '..', '..');
 const APP_DISPLAY_NAME = 'Kiminet Pet';
@@ -69,10 +71,31 @@ const isolateMouse = readEnvFlag('HAKIMI_PET_E2E_ISOLATE_MOUSE');
 
 // ------------------------------------------------------------------ 路径
 
+function isDirectoryWritable(dirPath) {
+  try {
+    fs.accessSync(dirPath, fs.constants.W_OK);
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+function resolveDefaultDataDir() {
+  const localDataDir = path.join(APP_ROOT, 'data');
+  if (process.platform !== 'linux') return localDataDir;
+  const checkDir = fs.existsSync(localDataDir) ? localDataDir : APP_ROOT;
+  if (isDirectoryWritable(checkDir)) return localDataDir;
+  const xdgDataHome =
+    typeof process.env.XDG_DATA_HOME === 'string' && process.env.XDG_DATA_HOME.trim()
+      ? process.env.XDG_DATA_HOME.trim()
+      : path.join(os.homedir(), '.local', 'share');
+  return path.join(xdgDataHome, 'kiminet-pet');
+}
+
 function resolvePaths() {
   const envData = typeof process.env.HAKIMI_PET_DATA_DIR === 'string' ? process.env.HAKIMI_PET_DATA_DIR.trim() : '';
   const envSkin = typeof process.env.HAKIMI_PET_SKIN_DIR === 'string' ? process.env.HAKIMI_PET_SKIN_DIR.trim() : '';
-  const dataDir = path.resolve(envData || path.join(APP_ROOT, 'data'));
+  const dataDir = path.resolve(envData || resolveDefaultDataDir());
   const skinDir = path.resolve(envSkin || path.join(APP_ROOT, 'skins', 'default'));
   return {
     appRoot: APP_ROOT,
@@ -112,6 +135,9 @@ process.on('uncaughtException', (err) => {
 // 应用名（用于 app.getName() / bootstrap.app.name；userData 仍显式指向 data/electron）
 try {
   app.setName(APP_DISPLAY_NAME);
+  if (process.platform === 'linux' && typeof app.setDesktopName === 'function') {
+    app.setDesktopName('kiminet-pet.desktop');
+  }
 } catch (err) {
   // ignore
 }
@@ -385,10 +411,11 @@ function startPrimaryInstance() {
       personaStore = createPersonaStore({ dataDir: paths.dataDir });
       // Task 3.3：学习专属文件夹安全读写沙箱（默认关闭、默认空路径，落盘 data/study-folder.json）
       studyFolder = createStudyFolder({ dataDir: paths.dataDir });
-      // 0.1 秒隐身截屏器（Electron 内置 desktopCapturer + 主屏，不引入原生依赖）
-      // Task 2.2-polish：截屏前把桌宠主窗口与微信风对话窗口一并 setOpacity(0)，finally 一并恢复。
+      // 0.1 秒隐身截屏器（Windows 走隐身+desktopCapturer；Linux 暂不支持截屏隐身，niri 会话优先走原生 Socket 截屏）
       screenCapture = createScreenCapture({
         electron,
+        hideBeforeCapture: process.platform !== 'linux',
+        useNiriCapture: niriIpc.isNiriSession(),
         getWindow: () => {
           try {
             return windowManager ? windowManager.getWindow() : null;
@@ -894,7 +921,7 @@ function startPrimaryInstance() {
         console.warn(`[Hakimi] 启动防摸鱼巡逻失败（不影响桌宠运行）：${err && err.message ? err.message : err}`);
       }
 
-      // 系统托盘：右键菜单（显隐/置顶/学习监督/基础设置/安全退出），左键显示并置前
+      // 系统托盘：右键菜单（显隐/置顶/学习监督/穿透模式(Wayland)/基础设置/安全退出），左键显示并置前
       try {
         trayManager = createTrayManager({
           app,
@@ -902,6 +929,7 @@ function startPrimaryInstance() {
           windowManager,
           petControls,
           dndManager,
+          enableClickThroughToggle: !!(windowManager && windowManager.isLinuxWayland),
           openSettings: () => {
             if (settingsWindowController) settingsWindowController.open();
           },
@@ -909,6 +937,35 @@ function startPrimaryInstance() {
         trayManager.create();
       } catch (err) {
         console.warn(`[Hakimi] 初始化系统托盘失败（不影响桌宠运行）：${err && err.message ? err.message : err}`);
+      }
+
+      if (process.platform === 'linux') {
+        const gracefulSignalExit = () => {
+          try {
+            if (windowManager && typeof windowManager.quitSafely === 'function') {
+              windowManager.quitSafely();
+              return;
+            }
+          } catch (_) {
+            // ignore
+          }
+          try {
+            app.quit();
+          } catch (_) {
+            process.exit(0);
+          }
+        };
+        process.once('SIGINT', gracefulSignalExit);
+        process.once('SIGTERM', gracefulSignalExit);
+        process.on('SIGUSR1', () => {
+          try {
+            if (petControls && typeof petControls.toggleClickThrough === 'function') {
+              petControls.toggleClickThrough();
+            }
+          } catch (err) {
+            console.warn(`[Hakimi] SIGUSR1 切换鼠标穿透失败：${err && err.message ? err.message : err}`);
+          }
+        });
       }
 
       // 极早期 second-instance 补处理（窗口已创建，ping 会在页面加载后送达）

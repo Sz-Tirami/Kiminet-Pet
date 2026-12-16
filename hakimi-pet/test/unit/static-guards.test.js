@@ -56,7 +56,7 @@ test('package.json：主入口正确；唯一依赖 electron 38.8.6（纯 JS，�
 });
 
 test('源码 require 仅限 electron / node 内置 / 相对路径（无第三方与 native 模块）', () => {
-  const allowed = new Set(['electron', 'fs', 'path', 'url', 'os', 'util', 'events', 'child_process', 'zlib']);
+  const allowed = new Set(['electron', 'fs', 'path', 'url', 'os', 'util', 'events', 'child_process', 'zlib', 'net']);
   const offenders = [];
   for (const { file, text } of readAllSrc()) {
     const re = /require\(\s*['"]([^'"]+)['"]\s*\)/g;

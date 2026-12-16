@@ -9,7 +9,10 @@
  *   → JPEG 质量 0.8 → `data:image/jpeg;base64,...`
  *   **无论成功失败，都在 finally 中立即恢复 win.setOpacity(1)**
  * - 依赖全部可注入（electron / desktopCapturer / screen / getWindow），纯 Node 可单测，不依赖第三方库。
+ * - Linux 下默认不隐藏桌宠窗口（hideBeforeCapture: false），niri 会话下优先走 $NIRI_SOCKET 原生无弹窗截屏。
  */
+
+const niriIpc = require('./niri-ipc.js');
 
 const DEFAULT_HIDE_DELAY_MS = 90;
 const DEFAULT_MAX_EDGE = 1280;
@@ -71,9 +74,16 @@ function delay(ms) {
  */
 function createScreenCapture(options) {
   const opts = isPlainObject(options) ? options : {};
+  const hideBeforeCapture = opts.hideBeforeCapture !== false;
   const hideDelayMs = clampNumber(opts.hideDelayMs, 0, 1000, DEFAULT_HIDE_DELAY_MS);
   const maxEdge = Math.round(clampNumber(opts.maxEdge, 320, 2048, DEFAULT_MAX_EDGE));
   const jpegQuality = Math.round(clampNumber(opts.jpegQuality, 30, 100, DEFAULT_JPEG_QUALITY));
+  const niriCapture =
+    typeof opts.niriCapture === 'function'
+      ? opts.niriCapture
+      : opts.useNiriCapture
+        ? () => niriIpc.captureScreenViaNiri()
+        : null;
 
   function resolveElectron() {
     if (isPlainObject(opts.electron)) return opts.electron;
@@ -155,7 +165,8 @@ function createScreenCapture(options) {
       if (!windows.length) {
         return { ok: false, code: 'no-window', message: '桌宠窗口暂时不可用' };
       }
-      if (!desktopCapturer || typeof desktopCapturer.getSources !== 'function') {
+      const canUseNiri = !!niriCapture && !opts.desktopCapturer;
+      if (!canUseNiri && (!desktopCapturer || typeof desktopCapturer.getSources !== 'function')) {
         return { ok: false, code: 'capturer-unavailable', message: '当前环境不支持屏幕截取' };
       }
 
@@ -178,55 +189,86 @@ function createScreenCapture(options) {
       const thumbWidth = Math.min(MAX_CAPTURE_EDGE, Math.max(1, Math.round(displaySize.width * scaleFactor)));
       const thumbHeight = Math.min(MAX_CAPTURE_EDGE, Math.max(1, Math.round(displaySize.height * scaleFactor)));
 
-      // 0.1 秒隐身：先把桌宠主窗口与微信风对话窗口一并隐藏，避免挡住屏幕文字
-      for (const w of windows) {
-        if (typeof w.setOpacity === 'function') {
-          hiddenTried = true;
-          try {
-            w.setOpacity(0);
-          } catch (err) {
-            // 隐藏失败不阻塞截屏，finally 仍会尝试恢复
+      // 0.1 秒隐身（Windows）：先把桌宠主窗口与微信风对话窗口一并隐藏，避免挡住屏幕文字；Linux 暂不支持截图隐身
+      if (hideBeforeCapture) {
+        for (const w of windows) {
+          if (typeof w.setOpacity === 'function') {
+            hiddenTried = true;
+            try {
+              w.setOpacity(0);
+            } catch (err) {
+              // 隐藏失败不阻塞截屏，finally 仍会尝试恢复
+            }
           }
         }
-      }
-      if (hideDelayMs > 0) await delay(hideDelayMs);
-
-      let sources = null;
-      try {
-        sources = await desktopCapturer.getSources({
-          types: ['screen'],
-          thumbnailSize: { width: thumbWidth, height: thumbHeight },
-          fetchWindowIcons: false,
-        });
-      } catch (err) {
-        return {
-          ok: false,
-          code: 'capture-failed',
-          message: `屏幕截取失败（${err && err.message ? err.message : '未知错误'}）`,
-        };
-      }
-      if (!Array.isArray(sources) || sources.length === 0) {
-        return { ok: false, code: 'no-source', message: '没有找到可用的屏幕画面' };
+        if (hideDelayMs > 0) await delay(hideDelayMs);
       }
 
-      let source = null;
-      if (display && display.id !== undefined && display.id !== null) {
-        for (const candidate of sources) {
-          if (candidate && String(candidate.display_id) === String(display.id)) {
-            source = candidate;
-            break;
+      let image = null;
+      let currentSize = { width: thumbWidth, height: thumbHeight };
+
+      if (canUseNiri) {
+        try {
+          const niriRes = await niriCapture();
+          if (
+            niriRes &&
+            niriRes.ok &&
+            niriRes.buffer &&
+            electron &&
+            electron.nativeImage &&
+            typeof electron.nativeImage.createFromBuffer === 'function'
+          ) {
+            const decoded = electron.nativeImage.createFromBuffer(niriRes.buffer);
+            const empty = decoded && typeof decoded.isEmpty === 'function' && decoded.isEmpty();
+            if (decoded && !empty) {
+              image = decoded;
+            }
           }
+        } catch (_) {
+          image = null;
         }
       }
-      if (!source) source = sources[0];
 
-      let image = source && source.thumbnail ? source.thumbnail : null;
       if (!image) {
-        return { ok: false, code: 'no-thumbnail', message: '屏幕画面为空，请稍后重试' };
+        if (!desktopCapturer || typeof desktopCapturer.getSources !== 'function') {
+          return { ok: false, code: 'capturer-unavailable', message: '当前环境不支持屏幕截取' };
+        }
+        let sources = null;
+        try {
+          sources = await desktopCapturer.getSources({
+            types: ['screen'],
+            thumbnailSize: { width: thumbWidth, height: thumbHeight },
+            fetchWindowIcons: false,
+          });
+        } catch (err) {
+          return {
+            ok: false,
+            code: 'capture-failed',
+            message: `屏幕截取失败（${err && err.message ? err.message : '未知错误'}）`,
+          };
+        }
+        if (!Array.isArray(sources) || sources.length === 0) {
+          return { ok: false, code: 'no-source', message: '没有找到可用的屏幕画面' };
+        }
+
+        let source = null;
+        if (display && display.id !== undefined && display.id !== null) {
+          for (const candidate of sources) {
+            if (candidate && String(candidate.display_id) === String(display.id)) {
+              source = candidate;
+              break;
+            }
+          }
+        }
+        if (!source) source = sources[0];
+
+        image = source && source.thumbnail ? source.thumbnail : null;
+        if (!image) {
+          return { ok: false, code: 'no-thumbnail', message: '屏幕画面为空，请稍后重试' };
+        }
       }
 
       // 等比压缩至最长边 ≤ maxEdge
-      let currentSize = { width: thumbWidth, height: thumbHeight };
       if (typeof image.getSize === 'function') {
         try {
           const sz = image.getSize();
@@ -276,21 +318,23 @@ function createScreenCapture(options) {
       };
     } finally {
       // 底线：无论成功失败立即恢复所有已隐身窗口的透明度（主窗口 + 对话窗口）
-      const restoreList = windows.length
-        ? windows
-        : (() => {
+      if (hideBeforeCapture) {
+        const restoreList = windows.length
+          ? windows
+          : (() => {
+              try {
+                return resolveWindows(resolveElectron());
+              } catch (err) {
+                return [];
+              }
+            })();
+        for (const w of restoreList) {
+          if (w && typeof w.setOpacity === 'function' && (hiddenTried || windows.length)) {
             try {
-              return resolveWindows(resolveElectron());
+              w.setOpacity(1);
             } catch (err) {
-              return [];
+              // ignore
             }
-          })();
-      for (const w of restoreList) {
-        if (w && typeof w.setOpacity === 'function' && (hiddenTried || windows.length)) {
-          try {
-            w.setOpacity(1);
-          } catch (err) {
-            // ignore
           }
         }
       }
