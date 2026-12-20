@@ -355,7 +355,7 @@ async function runScenario(scenario, opts) {
     for (const p of pngs) {
       try {
         const img = png.decodePNG(fs.readFileSync(path.join(ARTIFACTS, p)));
-        if (img.width >= 300 && img.height >= 350 && Math.abs(img.width / img.height - 320 / 380) < 0.02) decodeOk++;
+        if (img.width >= 220 && img.height >= 260 && Math.abs(img.width / img.height - 320 / 380) < 0.02) decodeOk++;
         else badPng.push(`${p}:${img.width}x${img.height}`);
       } catch (err) {
         badPng.push(`${p}:${err.message}`);
@@ -380,7 +380,12 @@ async function runScenario(scenario, opts) {
     if (ws) {
       const displays = result && result.info && result.info.displays;
       if (scenario.seed && displays && displays.length) {
-        const expected = geometry.ensureWindowVisible({ x: scenario.seed.x, y: scenario.seed.y }, { width: 320, height: 380 }, displays);
+        const expectedSize =
+          (result && result.info && result.info.debugInitial && result.info.debugInitial.windowSize) || {
+            width: 240,
+            height: 285,
+          };
+        const expected = geometry.ensureWindowVisible({ x: scenario.seed.x, y: scenario.seed.y }, expectedSize, displays);
         add(Math.abs(ws.x - expected.x) <= 3 && Math.abs(ws.y - expected.y) <= 3, `window-state 保存坐标符合预期（seed ${scenario.seed.x},${scenario.seed.y} → ${expected.x},${expected.y}）`, `actual=${ws.x},${ws.y}`);
       }
       if (name === 'offscreen') {
@@ -481,7 +486,16 @@ async function main() {
   const allowedDataRuntime = (f) => f === 'window-state.json' || f === 'window-state.json.tmp' || f.startsWith('electron/');
   const unexpectedData = [...dataAdded, ...dataRemoved].filter((f) => !allowedDataRuntime(f));
   const unexpectedSkins = [...skinsAdded, ...skinsRemoved];
-  const skinsOnlyReadme = afterRealSkins.filter((f) => f !== 'README.md');
+  const allowedDefaultSkinFiles = new Set([
+    'README.md',
+    'idle.png',
+    'chatting.png',
+    'focus.png',
+    'praise.png',
+    'hiss.png',
+    'remind.png',
+  ]);
+  const unexpectedDefaultSkinFiles = afterRealSkins.filter((f) => !allowedDefaultSkinFiles.has(f));
   const isolation = {
     realData: { before: beforeRealData, after: afterRealData, added: dataAdded, removed: dataRemoved, unexpected: unexpectedData },
     realSkins: { before: beforeRealSkins, after: afterRealSkins, added: skinsAdded, removed: skinsRemoved, unexpected: unexpectedSkins },
@@ -494,8 +508,8 @@ async function main() {
   }
   const dataOk = unexpectedData.length === 0;
   console.log(`  [${dataOk ? 'PASS' : 'FAIL'}] 真实 data/ 无测试残留（除允许的运行期文件）${dataOk ? '' : ` unexpected=${JSON.stringify(unexpectedData)}`}`);
-  const skinsOk = unexpectedSkins.length === 0 && skinsOnlyReadme.length === 0;
-  console.log(`  [${skinsOk ? 'PASS' : 'FAIL'}] 真实 skins/default/ 仅保留 README${skinsOk ? '' : ` files=${JSON.stringify(afterRealSkins)}`}`);
+  const skinsOk = unexpectedSkins.length === 0 && unexpectedDefaultSkinFiles.length === 0;
+  console.log(`  [${skinsOk ? 'PASS' : 'FAIL'}] 真实 skins/default/ 无污染且仅含官方默认立绘与 README${skinsOk ? '' : ` files=${JSON.stringify(afterRealSkins)} unexpected=${JSON.stringify([...unexpectedSkins, ...unexpectedDefaultSkinFiles])}`}`);
 
   // 汇总
   const summary = {

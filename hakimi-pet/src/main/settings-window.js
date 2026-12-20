@@ -1309,7 +1309,8 @@ function createSettingsWindowController(options) {
           return { ok: false, error: 'dialog-unavailable', message: '当前环境无法打开保存对话框。' };
         }
         try {
-          const picked = await dialog.showSaveDialog(win || undefined, {
+          const hostWin = getWindow();
+          const picked = await dialog.showSaveDialog(hostWin || undefined, {
             title: mode === 'full' ? '全盘导出备份（含密钥与记忆，请妥善保管）' : '导出设置预设（不含密钥与记忆）',
             defaultPath: dataTransferMod.defaultBackupFilename(mode),
             filters: [{ name: '基米奈备份文件 (*.json)', extensions: ['json'] }],
@@ -1322,12 +1323,13 @@ function createSettingsWindowController(options) {
           return { ok: false, error: 'dialog-failed', message: `打开保存框失败：${errorMessage(err)}` };
         }
       }
+      const appInst = resolveApp();
       return dataTransferMod.exportBackupToFile(transferDataDir, targetPath, mode, {
-        appVersion: app && typeof app.getVersion === 'function' ? app.getVersion() : '1.1.0',
+        appVersion: appInst && typeof appInst.getVersion === 'function' ? appInst.getVersion() : '1.1.0',
       });
     },
 
-    // v1.1：一键导入（自动识别 presets / full）
+    // v1.1：一键导入（自动识别 presets / full，并触发全模块内存热重载）
     [SETTINGS_IPC_CHANNELS.dataImport]: async (_event, payload) => {
       let sourcePath = payload && typeof payload.filePath === 'string' ? payload.filePath.trim() : '';
       if (!sourcePath) {
@@ -1337,7 +1339,8 @@ function createSettingsWindowController(options) {
           return { ok: false, error: 'dialog-unavailable', message: '当前环境无法打开文件选择框。' };
         }
         try {
-          const picked = await dialog.showOpenDialog(win || undefined, {
+          const hostWin = getWindow();
+          const picked = await dialog.showOpenDialog(hostWin || undefined, {
             title: '选择基米奈备份文件（设置预设或全盘备份）',
             properties: ['openFile'],
             filters: [{ name: '基米奈备份文件 (*.json)', extensions: ['json'] }],
@@ -1353,9 +1356,16 @@ function createSettingsWindowController(options) {
       const res = dataTransferMod.importBackupFromFile(transferDataDir, sourcePath);
       if (res.ok && typeof opts.onDataImported === 'function') {
         try {
-          opts.onDataImported(res);
-        } catch (_) {
-          // ignore
+          await Promise.resolve(opts.onDataImported(res));
+        } catch (err) {
+          console.warn(`[Hakimi] 导入备份后热重载内存失败：${errorMessage(err)}`);
+        }
+      }
+      if (res.ok && onChanged) {
+        try {
+          onChanged(res);
+        } catch (err) {
+          console.warn(`[Hakimi] 导入后通知变更回调失败：${errorMessage(err)}`);
         }
       }
       return Object.assign({}, res, { state: safeBuildState() });

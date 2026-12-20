@@ -42,18 +42,19 @@ function isGoogleOfficialEndpoint(baseUrl) {
 
 /**
  * 计算本次请求应附加的 reasoning_effort（返回 null 表示不附加）：
- * - 用户显式选择 low / medium → 原样附加；
- * - 选择「模型默认 (不指定)」→ 非谷歌接口不附加；谷歌官方接口兜底附加 'low'；
+ * - 用户显式选择 low / medium / high → 原样附加；
+ * - 用户显式选择「模型默认 (不指定)」（default / none / off / ''）→ 尊重用户选择，任何接口均不附加（返回 null）；
  * - 未传（undefined/null）→ 仅谷歌官方接口兜底附加 'low'，其余不附加。
  * @param {*} baseUrl
  * @param {*} requested
- * @returns {'low'|'medium'|null}
+ * @returns {'low'|'medium'|'high'|null}
  */
 function resolveRequestReasoningEffort(baseUrl, requested) {
   const google = isGoogleOfficialEndpoint(baseUrl);
   if (typeof requested === 'string') {
     const v = requested.trim().toLowerCase();
-    if (v === 'low' || v === 'medium') return v;
+    if (v === 'low' || v === 'medium' || v === 'high') return v;
+    if (v === 'default' || v === 'none' || v === 'off' || v === '') return null;
   }
   return google ? 'low' : null;
 }
@@ -410,7 +411,7 @@ async function readBodyText(res, preferStreamReader, timeoutPromise) {
         if (value) {
           acc += decoder ? decoder.decode(value, { stream: !done }) : Buffer.from(value).toString('utf8');
         }
-        if (done || /\bdata:\s*\[DONE\]/.test(acc)) {
+        if (done || /(?:^|\r?\n)\s*data:\s*\[DONE\]\s*(?:\r?\n|$)/.test(acc)) {
           if (!done) {
             try {
               reader.cancel();

@@ -91,23 +91,25 @@ function chatOkBody(content) {
 
 // ================================================================ A. 思考模型兼容
 
-test('A1 reasoningEffort 配置：默认 low，支持 medium / default，非法值回落 low', () => {
+test('A1 reasoningEffort 配置：默认 low，支持 medium / high / default，非法值回落 low', () => {
   assert.equal(aiConfigMod.DEFAULT_REASONING_EFFORT, 'low');
-  assert.deepEqual([...aiConfigMod.REASONING_EFFORT_VALUES], ['low', 'medium', 'default']);
+  assert.deepEqual([...aiConfigMod.REASONING_EFFORT_VALUES], ['low', 'medium', 'high', 'default']);
   assert.equal(aiConfigMod.normalizeReasoningEffort(undefined), 'low');
   assert.equal(aiConfigMod.normalizeReasoningEffort('low'), 'low');
   assert.equal(aiConfigMod.normalizeReasoningEffort('MEDIUM'), 'medium');
+  assert.equal(aiConfigMod.normalizeReasoningEffort('HIGH'), 'high');
   assert.equal(aiConfigMod.normalizeReasoningEffort('default'), 'default');
   assert.equal(aiConfigMod.normalizeReasoningEffort('none'), 'default');
   assert.equal(aiConfigMod.normalizeReasoningEffort('off'), 'default');
   assert.equal(aiConfigMod.normalizeReasoningEffort(''), 'default');
-  assert.equal(aiConfigMod.normalizeReasoningEffort('high'), 'low');
+  assert.equal(aiConfigMod.normalizeReasoningEffort('bogus'), 'low');
   assert.equal(aiConfigMod.normalizeAiConfig(null).reasoningEffort, 'low');
   assert.equal(aiConfigMod.normalizeAiConfig({ reasoningEffort: 'medium' }).reasoningEffort, 'medium');
+  assert.equal(aiConfigMod.normalizeAiConfig({ reasoningEffort: 'high' }).reasoningEffort, 'high');
   assert.equal(aiConfigMod.normalizeAiConfig({ reasoningEffort: 'default' }).reasoningEffort, 'default');
 });
 
-test('A2 resolveRequestReasoningEffort：谷歌官方或显式 low/medium 才附加，模型默认不指定时非谷歌返回 null', () => {
+test('A2 resolveRequestReasoningEffort：显式 low/medium/high 原样附加，模型默认不指定时一律返回 null（含谷歌），未传时仅谷歌兜底 low', () => {
   const google = 'https://generativelanguage.googleapis.com/v1beta/openai';
   const relay = 'http://127.0.0.1:1/v1';
   assert.equal(clientMod.isGoogleOfficialEndpoint(google), true);
@@ -116,11 +118,13 @@ test('A2 resolveRequestReasoningEffort：谷歌官方或显式 low/medium 才附
 
   assert.equal(clientMod.resolveRequestReasoningEffort(google, 'low'), 'low');
   assert.equal(clientMod.resolveRequestReasoningEffort(google, 'medium'), 'medium');
-  assert.equal(clientMod.resolveRequestReasoningEffort(google, 'default'), 'low');
+  assert.equal(clientMod.resolveRequestReasoningEffort(google, 'high'), 'high');
+  assert.equal(clientMod.resolveRequestReasoningEffort(google, 'default'), null);
   assert.equal(clientMod.resolveRequestReasoningEffort(google, undefined), 'low');
 
   assert.equal(clientMod.resolveRequestReasoningEffort(relay, 'low'), 'low');
   assert.equal(clientMod.resolveRequestReasoningEffort(relay, 'medium'), 'medium');
+  assert.equal(clientMod.resolveRequestReasoningEffort(relay, 'high'), 'high');
   assert.equal(clientMod.resolveRequestReasoningEffort(relay, 'default'), null);
   assert.equal(clientMod.resolveRequestReasoningEffort(relay, undefined), null);
 });
@@ -737,15 +741,17 @@ test('D4 设置页 / 系统提示词注入 / 说明文档统一使用「短期�
   assert.ok(!all.includes('近几天学习表现'), '设置页/提示词/文档中不应残留旧名「近几天学习表现」');
 });
 
-test('D5 设置页提供「思考速度」三档下拉（low / medium / default）并在设置脚本中读写 reasoningEffort', () => {
+test('D5 设置页提供「思考速度」四档下拉（low / medium / high / default）并在设置脚本中读写 reasoningEffort', () => {
   const html = fs.readFileSync(path.join(APP_ROOT, 'src/renderer/settings/index.html'), 'utf8');
   const js = fs.readFileSync(path.join(APP_ROOT, 'src/renderer/settings/settings.js'), 'utf8');
   assert.ok(html.includes('id="ai-reasoning-effort"'));
   assert.ok(html.includes('快速响应 (low)'));
   assert.ok(html.includes('均衡 (medium)'));
+  assert.ok(html.includes('深度思考 (high)'));
   assert.ok(html.includes('模型默认 (不指定)'));
   assert.ok(html.includes('value="low"'));
   assert.ok(html.includes('value="medium"'));
+  assert.ok(html.includes('value="high"'));
   assert.ok(html.includes('value="default"'));
   assert.ok(js.includes('ai-reasoning-effort'));
   assert.ok(js.includes('reasoningEffort'));

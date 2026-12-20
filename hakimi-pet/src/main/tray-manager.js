@@ -131,6 +131,14 @@ function createTrayManager(options) {
       type: 'normal',
       checked: false,
       click: () => {
+        if (!state.visible && dndManager && typeof dndManager.isActive === 'function' && dndManager.isActive()) {
+          // 免打扰隐身期间用户主动点「显示桌宠」：同步结束免打扰并回放积压提醒，避免半隐身状态穿帮
+          try {
+            if (typeof dndManager.stopDnd === 'function') dndManager.stopDnd();
+          } catch (err) {
+            console.warn(`[Hakimi] 显示桌宠时结束免打扰失败：${errorMessage(err)}`);
+          }
+        }
         safePetCall('toggleVisibility');
         refresh();
       },
@@ -358,12 +366,33 @@ function createTrayManager(options) {
 
     try {
       if (typeof tray.on === 'function') {
+        let lastHoverRefreshAt = 0;
+        const isDndActiveNow = () => {
+          try {
+            return !!(dndManager && typeof dndManager.isActive === 'function' && dndManager.isActive());
+          } catch (err) {
+            return false;
+          }
+        };
         const activate = () => {
-          safePetCall('bringToFront');
+          // 免打扰生效期间左键点托盘不偷拉出桌宠主窗，保持免打扰隐身契约一致
+          if (!isDndActiveNow()) {
+            safePetCall('bringToFront');
+          }
           refresh();
+        };
+        const refreshIfDndCountdown = () => {
+          if (!isDndActiveNow()) return;
+          const now = Date.now();
+          if (now - lastHoverRefreshAt >= 15000) {
+            lastHoverRefreshAt = now;
+            refresh();
+          }
         };
         tray.on('click', activate);
         tray.on('double-click', activate);
+        tray.on('right-click', refreshIfDndCountdown);
+        tray.on('mouse-move', refreshIfDndCountdown);
       }
     } catch (err) {
       console.warn(`[Hakimi] 绑定托盘点击事件失败：${errorMessage(err)}`);

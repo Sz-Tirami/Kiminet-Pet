@@ -21,7 +21,7 @@ const AI_CONFIG_FILE_NAME = 'ai-config.json';
 const AI_CONFIG_SCHEMA_VERSION = 2;
 const DEFAULT_PRESET_ID = 'deepseek';
 const DEFAULT_REASONING_EFFORT = 'low';
-const REASONING_EFFORT_VALUES = Object.freeze(['low', 'medium', 'default']);
+const REASONING_EFFORT_VALUES = Object.freeze(['low', 'medium', 'high', 'default']);
 const PROFILE_NAME_MAX_LENGTH = 40;
 const DEFAULT_PROFILE_NAME = '默认方案';
 
@@ -118,7 +118,7 @@ function getPreset(id) {
 function normalizeReasoningEffort(value) {
   if (typeof value !== 'string') return DEFAULT_REASONING_EFFORT;
   const v = value.trim().toLowerCase();
-  if (v === 'low' || v === 'medium') return v;
+  if (v === 'low' || v === 'medium' || v === 'high') return v;
   if (v === 'default' || v === 'none' || v === 'off' || v === '') return 'default';
   return DEFAULT_REASONING_EFFORT;
 }

@@ -126,7 +126,7 @@ test('buildPortablePackage：白名单拷贝完整（6 态立绘、图标、主�
   const built = getBuilt();
   const { result, appRoot } = built;
   assert.equal(result.ok, true);
-  assert.equal(path.basename(result.portableDir), '基米奈桌宠-便携版');
+  assert.equal(path.basename(result.portableDir), 'Kiminet Pet-windows_v1.1');
   assert.equal(path.dirname(result.portableDir), path.resolve(built.outRoot));
   assert.equal(result.zipCreated, false, 'skipZip:true 时不应生成 zip');
   assert.equal(result.zipPath, null);
@@ -400,7 +400,7 @@ test('buildPortablePackage：缺少 Electron 运行时或源码目录时给出�
     () => buildPortablePackage({ appRoot: env.appRoot, outRoot: env.outRoot, electronDistDir: path.join(env.root, 'missing-dist'), skipZip: true }),
     /未找到 Electron 运行时目录|Electron/
   );
-  assert.ok(!fs.existsSync(path.join(env.outRoot, '基米奈桌宠-便携版')), '前置校验失败时不应创建输出目录');
+  assert.ok(!fs.existsSync(path.join(env.outRoot, 'Kiminet Pet-windows_v1.1')), '前置校验失败时不应创建输出目录');
 
   // 体检不通过时中止并抛出（verify 阶段）
   const env2 = createFakeWorkspace();

@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { getIcoSignatureSlice, isWindowsPeExe } = require('./embed-exe-icon.js');
 
-const DEFAULT_PORTABLE_DIR = path.resolve(__dirname, '..', '..', '打包分享版', '基米奈桌宠-便携版');
+const DEFAULT_PORTABLE_DIR = path.resolve(__dirname, '..', '..', '打包分享版', 'Kiminet Pet-windows_v1.1');
 
 const EXE_NAME = '基米奈桌宠.exe';
 const REQUIRED_SKINS = ['idle', 'chatting', 'focus', 'praise', 'hiss', 'remind'];

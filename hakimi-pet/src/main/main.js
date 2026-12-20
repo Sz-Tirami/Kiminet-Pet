@@ -621,6 +621,17 @@ function startPrimaryInstance() {
           }
           return 0;
         },
+        getHissSoundEnabled: () => {
+          try {
+            if (studyGuard && typeof studyGuard.getPublicConfig === 'function') {
+              const cfg = studyGuard.getPublicConfig();
+              return !cfg || cfg.hissSound !== false;
+            }
+          } catch (err) {
+            // ignore
+          }
+          return true;
+        },
       });
 
       // 微信风多轮对话悬浮窗（悬停弹出 / 拖拽暂隐 / 500ms 自动收起 / 清空历史）
@@ -815,8 +826,8 @@ function startPrimaryInstance() {
               // ignore
             }
           }
-          // Task 3.2：托盘或设置中心切换「学习监督模式」时，自动启停本地防摸鱼巡逻
-          if (studyGuard) {
+          // Task 3.2：托盘或设置中心切换「学习监督模式」时，自动启停本地防摸鱼巡逻（免打扰生效期间保持挂起）
+          if (studyGuard && !(dndManager && typeof dndManager.isActive === 'function' && dndManager.isActive())) {
             try {
               studyGuard.syncStudyMode();
             } catch (err) {
@@ -851,7 +862,7 @@ function startPrimaryInstance() {
             }
           }
         },
-        onCustomAssetsChanged: (payload) => {
+        onCustomAssetsChanged: () => {
           // 实时刷新：重新扫描皮肤（自定义立绘优先/损坏回退）→ 通知桌宠主窗刷新立绘 → 通知对话窗刷新头像
           try {
             if (skinLoader) skinLoader.loadSkins();
@@ -877,6 +888,81 @@ function startPrimaryInstance() {
               }
               chatWindowController.notifyAvatarChanged(avatarUrl);
             }
+          } catch (err) {
+            // ignore
+          }
+        },
+        onDataImported: () => {
+          // 一键导入后全模块内存热重载，杜绝旧内存反向写盘覆盖刚导入的数据
+          try {
+            if (settingsStore && typeof settingsStore.close === 'function') settingsStore.close();
+            if (settingsStore) {
+              const userSt = typeof settingsStore.getUserSettings === 'function' ? settingsStore.getUserSettings() : null;
+              if (userSt && windowManager && typeof windowManager.setAlwaysOnTop === 'function') {
+                windowManager.setAlwaysOnTop(userSt.alwaysOnTop !== false);
+              }
+              if (typeof settingsStore.getScale === 'function' && windowManager && typeof windowManager.setScale === 'function') {
+                windowManager.setScale(settingsStore.getScale());
+              }
+            }
+          } catch (err) {
+            console.warn(`[Hakimi] 热重载基础设置失败：${err && err.message}`);
+          }
+          for (const [label, fn] of [
+            ['AI 配置', () => aiConfigStore && typeof aiConfigStore.loadConfig === 'function' && aiConfigStore.loadConfig()],
+            ['双人设', () => personaStore && typeof personaStore.loadPersona === 'function' && personaStore.loadPersona()],
+            ['记忆本', () => memoryStore && typeof memoryStore.loadMemory === 'function' && memoryStore.loadMemory()],
+            ['学习文件夹', () => studyFolder && typeof studyFolder.load === 'function' && studyFolder.load()],
+            ['自定义素材', () => customAssets && typeof customAssets.load === 'function' && customAssets.load()],
+            ['闹钟', () => {
+              if (alarmManager && typeof alarmManager.load === 'function') alarmManager.load();
+              if (alarmManager && typeof alarmManager.tick === 'function') alarmManager.tick();
+            }],
+            ['学习计划与档案', () => {
+              if (studyPlan && typeof studyPlan.load === 'function') studyPlan.load();
+              const arc = studyPlan && typeof studyPlan.getArchive === 'function' ? studyPlan.getArchive() : null;
+              if (arc && typeof arc.load === 'function') arc.load();
+              if (studyPlan && typeof studyPlan.syncScheduledFuture === 'function') studyPlan.syncScheduledFuture();
+            }],
+            ['免打扰', () => {
+              if (dndManager && typeof dndManager.reload === 'function') dndManager.reload();
+              else if (dndManager && typeof dndManager.load === 'function') dndManager.load();
+            }],
+            ['防摸鱼巡逻', () => {
+              if (studyGuard && typeof studyGuard.load === 'function') studyGuard.load();
+              if (
+                studyGuard &&
+                typeof studyGuard.syncStudyMode === 'function' &&
+                !(dndManager && typeof dndManager.isActive === 'function' && dndManager.isActive())
+              ) {
+                studyGuard.syncStudyMode();
+              }
+            }],
+          ]) {
+            try {
+              fn();
+            } catch (err) {
+              console.warn(`[Hakimi] 热重载${label}失败：${err && err.message}`);
+            }
+          }
+          try {
+            if (skinLoader) skinLoader.loadSkins();
+            const mainWin = windowManager && typeof windowManager.getWindow === 'function' ? windowManager.getWindow() : null;
+            if (mainWin && mainWin.webContents && typeof mainWin.webContents.send === 'function') {
+              mainWin.webContents.send('pet:skins-updated', { source: 'data-import' });
+            }
+            if (chatWindowController && typeof chatWindowController.notifyAvatarChanged === 'function') {
+              let avatarUrl = '';
+              if (customAssets) {
+                const st = customAssets.getState();
+                if (st && st.slots && st.slots.avatar && st.slots.avatar.customized) avatarUrl = st.slots.avatar.url || '';
+              }
+              chatWindowController.notifyAvatarChanged(avatarUrl);
+            }
+            if (chatWindowController && typeof chatWindowController.notifyStudyPlan === 'function' && studyPlan) {
+              chatWindowController.notifyStudyPlan({ type: 'imported', state: studyPlan.getState() });
+            }
+            if (trayManager && typeof trayManager.refresh === 'function') trayManager.refresh();
           } catch (err) {
             // ignore
           }
@@ -914,11 +1000,22 @@ function startPrimaryInstance() {
         console.warn(`[Hakimi] 启动闹钟调度失败（不影响桌宠运行）：${err && err.message ? err.message : err}`);
       }
 
-      // Task 3.2：若持久化的学习监督模式为开启，启动时自动拉起防摸鱼巡逻
+      // Task 3.2：若持久化的学习监督模式为开启（且未处于免打扰期），启动时自动拉起防摸鱼巡逻
       try {
-        if (studyGuard) studyGuard.syncStudyMode();
+        if (studyGuard && !(dndManager && typeof dndManager.isActive === 'function' && dndManager.isActive())) {
+          studyGuard.syncStudyMode();
+        }
       } catch (err) {
         console.warn(`[Hakimi] 启动防摸鱼巡逻失败（不影响桌宠运行）：${err && err.message ? err.message : err}`);
+      }
+
+      // Task 5.2：窗口、闹钟与防摸鱼就绪后再次同步免打扰续接（确保免打扰期内重启真正隐身、到期积压提醒可靠补投递）
+      try {
+        if (dndManager && typeof dndManager.resumeOnStartup === 'function') {
+          dndManager.resumeOnStartup();
+        }
+      } catch (err) {
+        console.warn(`[Hakimi] 续接免打扰状态失败（不影响桌宠运行）：${err && err.message ? err.message : err}`);
       }
 
       // 系统托盘：右键菜单（显隐/置顶/学习监督/穿透模式(Wayland)/基础设置/安全退出），左键显示并置前
@@ -1142,6 +1239,9 @@ function startPrimaryInstance() {
       petControls,
       trayManager,
       settingsWindowController,
+      chatWindowController,
+      studyPlan,
+      dndManager,
       paths: {
         appRoot: paths.appRoot,
         dataDir: paths.dataDir,

@@ -167,8 +167,11 @@ function createWindowManager(options) {
     }
   }
 
-  /** 隐藏桌宠（托盘“隐藏桌宠”）：仅隐藏窗口，不销毁，不退出。 */
+  /** 隐藏桌宠（托盘“隐藏桌宠” / 免打扰隐身）：仅隐藏窗口，不销毁，不退出；若尚未首次显示则抑制自动弹出。 */
+  let suppressAutoShow = false;
+
   function hidePet() {
+    suppressAutoShow = true;
     const w = getWindow();
     if (!w) return { visible: false, changed: false };
     let changed = false;
@@ -186,10 +189,11 @@ function createWindowManager(options) {
 
   /** 显示桌宠并置前（不抢键盘焦点）。 */
   function showPet() {
+    suppressAutoShow = false;
     const w = getWindow();
     if (!w) return { visible: false, changed: false };
     if (!shown) {
-      // 尚未完成首次 ready-to-show：等 showWindow 正常走首次显示
+      // 尚未完成首次 ready-to-show：解除抑制后等 showWindow 正常走首次显示
       return { visible: false, changed: false };
     }
     let changed = false;
@@ -935,6 +939,11 @@ function createWindowManager(options) {
         if (saved) lastSavedPosition = saved;
       }
       if (w.isDestroyed()) return;
+      if (suppressAutoShow) {
+        // 启动期处于免打扰隐身态：标记就绪但不亮出窗口、不拉起光标轮询
+        resolveReady(true);
+        return;
+      }
       applyAlwaysOnTop(isAlwaysOnTopEnabled());
       w.showInactive();
       applyAlwaysOnTop(isAlwaysOnTopEnabled());
@@ -1002,6 +1011,7 @@ function createWindowManager(options) {
     if (existing) return existing;
 
     shown = false;
+    suppressAutoShow = false;
     dragging = false;
     dragController = null;
     ignoreMouse = true;

@@ -2,7 +2,7 @@
   "name": "hakimi-pet",
   "version": "1.1.0",
   "private": true,
-  "description": "Hakimi 桌宠 — Windows 10/11 (x64) 无边框全透明置顶桌面猫娘外壳（Electron，纯 JS 依赖）",
+  "description": "基米奈桌宠 (Kiminet Pet) — Windows 10/11 & Linux 无边框全透明置顶桌面猫娘（Electron + 可选 koffi 轻量前台探针）",
   "main": "src/main/main.js",
   "license": "UNLICENSED",
   "config": {
@@ -13,7 +13,7 @@
     "start:dev": "electron . --dev",
     "test": "node --test test/unit/*.test.js",
     "test:e2e": "node test/e2e/run-e2e.js",
-    "test:self-test": "electron . --self-test",
+    "test:self-test": "node test/e2e/run-e2e.js --only=vector",
     "test:os": "node test/e2e/os-level.js",
     "test:all": "npm run test && npm run test:e2e",
     "pack:portable": "node scripts/build-portable.js",

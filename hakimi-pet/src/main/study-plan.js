@@ -256,17 +256,7 @@ function matchTaskByText(text, tasks, includeDone) {
   if (!pool.length) return null;
   const lower = text.toLowerCase();
 
-  // 1) 序号：第一项 / 第1个 / 第二项
-  const ord = /第\s*([一二两三四五六七八九十\d]+)\s*(?:项|个|条|件)?/.exec(text);
-  if (ord) {
-    const idx = parseChineseNumber(ord[1]);
-    if (idx !== null && idx >= 1) {
-      const target = pool[idx - 1];
-      if (target) return { task: target, matchedBy: 'ordinal' };
-    }
-  }
-
-  // 2) 标题包含匹配（最长标题优先）
+  // 1) 标题包含匹配优先（最长标题优先，避免「高数第三章学完了」里的「第三」被误当成清单第 3 项序号）
   let best = null;
   let bestLen = 0;
   for (const task of pool) {
@@ -278,6 +268,16 @@ function matchTaskByText(text, tasks, includeDone) {
     }
   }
   if (best) return { task: best, matchedBy: 'title' };
+
+  // 2) 明确序号：第一项 / 第1个 / 第二条（必须带量词，不误伤「第三章 / 第二节 / 第一课」）
+  const ord = /第\s*([一二两三四五六七八九十\d]+)\s*(?:项|个|条|件)/.exec(text);
+  if (ord) {
+    const idx = parseChineseNumber(ord[1]);
+    if (idx !== null && idx >= 1) {
+      const target = pool[idx - 1];
+      if (target) return { task: target, matchedBy: 'ordinal' };
+    }
+  }
 
   // 3) 关键词包含：标题去掉修饰后关键词反向出现在句子里
   for (const task of pool) {
@@ -608,12 +608,18 @@ function normalizePlan(raw, nowMs) {
     }
   }
   const hasOpen = tasks.some((t) => t.status !== 'done');
-  return {
+  const lastRolloverDateKey =
+    typeof src.lastRolloverDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(src.lastRolloverDateKey)
+      ? src.lastRolloverDateKey
+      : '';
+  const out = {
     active: typeof src.active === 'boolean' ? src.active && (hasOpen || tasks.length === 0) : hasOpen,
     overdueMinutes: normalizeOverdueMinutes(src.overdueMinutes),
     tasks,
     scheduledFuture,
   };
+  if (lastRolloverDateKey) out.lastRolloverDateKey = lastRolloverDateKey;
+  return out;
 }
 
 function clonePlan(plan) {
@@ -720,6 +726,11 @@ function createStudyPlan(options) {
   const setStudyMode = typeof opts.setStudyMode === 'function' ? opts.setStudyMode : null;
   const memoryStore = opts.memoryStore && typeof opts.memoryStore === 'object' ? opts.memoryStore : null;
   const getTodayFishCount = typeof opts.getTodayFishCount === 'function' ? opts.getTodayFishCount : null;
+  const getHissSoundEnabled = typeof opts.getHissSoundEnabled === 'function' ? opts.getHissSoundEnabled : null;
+  const praiseDurationMs =
+    typeof opts.praiseDurationMs === 'number' && Number.isFinite(opts.praiseDurationMs) && opts.praiseDurationMs >= 0
+      ? opts.praiseDurationMs
+      : 1800;
   const getRendererWebContents =
     typeof opts.getRendererWebContents === 'function' ? opts.getRendererWebContents : null;
   const onEvent = typeof opts.onEvent === 'function' ? opts.onEvent : null;
@@ -762,10 +773,113 @@ function createStudyPlan(options) {
   let loaded = false;
   let persisted = false;
   let timer = null;
+  let praiseRestoreTimer = null;
   let disposed = false;
   let idSeq = 0;
   const undoStack = [];
   const registeredChannels = [];
+
+  function clearPraiseRestoreTimer() {
+    if (!praiseRestoreTimer) return;
+    try {
+      clearTimeout(praiseRestoreTimer);
+    } catch (err) {
+      /* ignore */
+    }
+    praiseRestoreTimer = null;
+  }
+
+  function resolveOpenState() {
+    if (!plan.active || !plan.tasks.some((t) => t.status !== 'done')) return 'idle';
+    if (plan.tasks.some((t) => t.status === 'overdue')) return 'hiss';
+    if (plan.tasks.some((t) => t.status === 'reminded')) return 'remind';
+    return 'focus';
+  }
+
+  function schedulePraiseRestore() {
+    clearPraiseRestoreTimer();
+    if (disposed || praiseDurationMs <= 0) return;
+    try {
+      praiseRestoreTimer = setTimeout(() => {
+        praiseRestoreTimer = null;
+        if (disposed) return;
+        safeSetPetState(resolveOpenState());
+      }, praiseDurationMs);
+      if (praiseRestoreTimer && typeof praiseRestoreTimer.unref === 'function') {
+        praiseRestoreTimer.unref();
+      }
+    } catch (err) {
+      praiseRestoreTimer = null;
+    }
+  }
+
+  function isHissSoundEnabled() {
+    if (!getHissSoundEnabled) return true;
+    try {
+      return getHissSoundEnabled() !== false;
+    } catch (err) {
+      return true;
+    }
+  }
+
+  function taskDayKey(task, fallbackMs) {
+    if (task && typeof task.deadlineAt === 'number' && Number.isFinite(task.deadlineAt) && task.deadlineAt > 0) {
+      return dateKey(task.deadlineAt);
+    }
+    if (task && typeof task.createdAt === 'number' && Number.isFinite(task.createdAt) && task.createdAt > 0) {
+      return dateKey(task.createdAt);
+    }
+    return dateKey(fallbackMs);
+  }
+
+  /**
+   * 跨天自动翻篇：将早于今日（taskDayKey < todayKey）的陈旧任务归档清理出「今日清单」；
+   * 若前一天存在拖延未完成任务，自动向短期记忆栏写入一条拖延表现小结（同一天绝不重复记）。
+   */
+  function rolloverPreviousDays(nowMs) {
+    if (!Array.isArray(plan.tasks) || !plan.tasks.length) return { rolledOver: 0, unfinishedLogged: 0 };
+    const todayKey = dateKey(nowMs);
+    const stale = [];
+    const current = [];
+    for (const t of plan.tasks) {
+      if (taskDayKey(t, nowMs) < todayKey) stale.push(t);
+      else current.push(t);
+    }
+    if (!stale.length) return { rolledOver: 0, unfinishedLogged: 0 };
+
+    const unfinished = stale.filter((t) => t.status !== 'done');
+    const finished = stale.filter((t) => t.status === 'done');
+    let unfinishedLogged = 0;
+    if (unfinished.length && memoryStore && typeof memoryStore.addRecentStudyLog === 'function') {
+      const summaryDay = taskDayKey(unfinished[unfinished.length - 1], nowMs);
+      if (plan.lastRolloverDateKey !== summaryDay) {
+        const undoneTitles = unfinished.map((t) => t.title).join('、');
+        const donePart = finished.length ? `完成 ${finished.length} 项，` : '';
+        const text = `学习计划跨天小结（${summaryDay}）：${donePart}拖延未完成 ${unfinished.length} 项（${undoneTitles}）`;
+        try {
+          memoryStore.addRecentStudyLog(text, { source: 'study-plan-rollover' });
+          plan.lastRolloverDateKey = summaryDay;
+          unfinishedLogged = unfinished.length;
+        } catch (err) {
+          warn(`[study-plan] 写入跨天拖延小结失败：${err && err.message}`);
+        }
+      }
+    }
+
+    plan.tasks = current;
+    const hasOpen = plan.tasks.some((t) => t.status !== 'done');
+    if (!hasOpen && plan.active) {
+      plan.active = false;
+      safeSetStudyMode(false);
+    }
+    save();
+    emit('day-rollover', {
+      today: todayKey,
+      removedCount: stale.length,
+      unfinishedCount: unfinished.length,
+    });
+    return { rolledOver: stale.length, unfinishedLogged };
+  }
 
   function currentNow(input) {
     if (typeof input === 'number' && Number.isFinite(input)) return input;
@@ -943,6 +1057,7 @@ function createStudyPlan(options) {
   }
 
   function applyStudyModeOn() {
+    clearPraiseRestoreTimer();
     safeSetStudyMode(true);
     safeSetPetState('focus');
   }
@@ -1030,8 +1145,20 @@ function createStudyPlan(options) {
     callShowPet();
     safeSetPetState('praise');
     const onTime = deadlineAt === null ? true : nowMs <= deadlineAt;
-    emit('praise', { task: clonePlan(task), onTime, via: via || 'chat', archived: !!(archiveRes && archiveRes.added) });
     const allDone = checkAllDone(nowMs);
+    schedulePraiseRestore();
+    const remainingCount = plan.tasks.filter((t) => t.status !== 'done').length;
+    const replyText = allDone
+      ? `太棒啦「${task.title}」按时搞定，今日学习计划全部完成！本喵勉强夸你一句，才、才没有很开心呢！`
+      : `哼，「${task.title}」完成啦${deadlineAt === null ? '' : onTime ? '，还算准时' : '，虽然晚了点'}。剩下 ${remainingCount} 项，继续加油！`;
+    emit('praise', {
+      task: clonePlan(task),
+      onTime,
+      allDone,
+      via: via || 'chat',
+      archived: !!(archiveRes && archiveRes.added),
+      bubbleText: replyText,
+    });
     return {
       handled: true,
       action: 'complete',
@@ -1039,9 +1166,7 @@ function createStudyPlan(options) {
       onTime,
       archived: !!(archiveRes && archiveRes.added),
       allDone,
-      reply: allDone
-        ? `太棒啦「${task.title}」按时搞定，今日学习计划全部完成！本喵勉强夸你一句，才、才没有很开心呢！`
-        : `哼，「${task.title}」完成啦${deadlineAt === null ? '' : onTime ? '，还算准时' : '，虽然晚了点'}。剩下 ${plan.tasks.filter((t) => t.status !== 'done').length} 项，继续加油！`,
+      reply: replyText,
       state: getState(nowMs),
     };
   }
@@ -1379,7 +1504,8 @@ function createStudyPlan(options) {
     }
     plan.active = true;
     save();
-    applyStudyModeOn();
+    const hasTimed = created.some((t) => t.deadlineAt !== null && t.deadlineAt !== undefined);
+    if (hasTimed) applyStudyModeOn();
     emit(emitType, { tasks: clonePlan(created), source });
     return created;
   }
@@ -1668,10 +1794,15 @@ function createStudyPlan(options) {
     return { ok: false, error: 'invalid-action', state: getState(nowMs) };
   }
 
-  /** 定时检查三段式状态机：到点 remind / 超时 hiss（只对本次新变化触发反馈）。 */
+  /** 定时检查三段式状态机：跨天翻篇 + 预约合并 + 到点 remind / 超时 hiss（只对本次新变化触发反馈）。 */
   function tick(nowInput) {
     ensureLoaded();
     const nowMs = currentNow(nowInput);
+    try {
+      rolloverPreviousDays(nowMs);
+    } catch (err) {
+      warn(`[study-plan] 跨天翻篇失败：${err && err.message}`);
+    }
     try {
       syncScheduledFuture(nowMs);
     } catch (err) {
@@ -1700,6 +1831,9 @@ function createStudyPlan(options) {
     }
     if (changed) save();
     if (newlyOverdue.length) {
+      clearPraiseRestoreTimer();
+      const titles = newlyOverdue.map((t) => `「${t.title}」`).join('、');
+      const bubbleText = `哈？！${titles}已经超时 ${plan.overdueMinutes} 分钟还没打卡！不许再拖延啦喵！(╬◣д◢)`;
       if (dndIsActive()) {
         for (const t of newlyOverdue) {
           enqueueToDnd({
@@ -1714,9 +1848,16 @@ function createStudyPlan(options) {
       } else {
         callShowPet();
         safeSetPetState('hiss');
-        emit('hiss', { tasks: clonePlan(newlyOverdue) });
+        emit('hiss', {
+          tasks: clonePlan(newlyOverdue),
+          bubbleText,
+          playSound: isHissSoundEnabled(),
+        });
       }
     } else if (newlyReminded.length) {
+      clearPraiseRestoreTimer();
+      const titles = newlyReminded.map((t) => `「${t.title}」`).join('、');
+      const bubbleText = `喂！${titles}到点啦，学完没？快跟本喵汇报打卡喵！(｀・ω・´)`;
       if (dndIsActive()) {
         for (const t of newlyReminded) {
           enqueueToDnd({
@@ -1731,7 +1872,11 @@ function createStudyPlan(options) {
       } else {
         callShowPet();
         safeSetPetState('remind');
-        emit('remind', { tasks: clonePlan(newlyReminded) });
+        emit('remind', {
+          tasks: clonePlan(newlyReminded),
+          bubbleText,
+          playSound: false,
+        });
       }
     }
     return getState(nowMs);
@@ -1828,6 +1973,7 @@ function createStudyPlan(options) {
 
   function dispose() {
     disposed = true;
+    clearPraiseRestoreTimer();
     stopTimer();
     while (registeredChannels.length) {
       const ch = registeredChannels.pop();
@@ -1840,6 +1986,11 @@ function createStudyPlan(options) {
   }
 
   load();
+  try {
+    rolloverPreviousDays(currentNow());
+  } catch (err) {
+    warn(`[study-plan] 启动时跨天翻篇失败：${err && err.message}`);
+  }
   try {
     syncScheduledFuture();
   } catch (err) {

@@ -40,6 +40,8 @@ const CHANNELS = Object.freeze({
   studyGuardGetState: 'study-guard:get-state',
   studyGuardApologize: 'study-guard:apologize',
   studyGuardEvent: 'study-guard:event',
+  // Task 3.3：学习计划三段式桌面提醒（remind 傲娇催促气泡 / hiss 超时炸毛气泡与提示音 / UI 打卡夸夸气泡）
+  studyPlanEvent: 'study-plan:event',
   // Task 5.2：免打扰模式（恢复后逐条提醒气泡；与 dnd-manager.js · DND_IPC_CHANNELS 一致）
   dndGetState: 'dnd:get-state',
   dndStart: 'dnd:start',
@@ -313,6 +315,25 @@ const bridge = {
       CHANNELS.studyGuardEvent,
       callback,
       (payload) => normalizeStudyGuardEvent(payload),
+      'sync'
+    );
+  },
+
+  /** Task 3.3：订阅学习计划桌面反馈事件（remind / hiss / praise）。返回取消订阅函数。 */
+  onStudyPlanEvent(callback) {
+    return subscribe(
+      CHANNELS.studyPlanEvent,
+      callback,
+      (payload) => {
+        const src = payload && typeof payload === 'object' ? payload : {};
+        return {
+          type: typeof src.type === 'string' ? src.type : 'sync',
+          bubbleText: typeof src.bubbleText === 'string' ? src.bubbleText : '',
+          playSound: src.playSound === true,
+          via: typeof src.via === 'string' ? src.via : '',
+          allDone: !!src.allDone,
+        };
+      },
       'sync'
     );
   },

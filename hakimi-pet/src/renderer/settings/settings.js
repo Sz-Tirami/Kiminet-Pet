@@ -697,9 +697,9 @@
     return true;
   }
 
-  // 思考速度：仅接受 low / medium / default，其余（含空值）回落到 low
+  // 思考速度：接受 low / medium / high / default，其余（含空值）回落到 low
   function normalizeAiReasoningEffort(value) {
-    if (value === 'low' || value === 'medium' || value === 'default') return value;
+    if (value === 'low' || value === 'medium' || value === 'high' || value === 'default') return value;
     return 'low';
   }
 
@@ -1940,60 +1940,93 @@
       });
   }
 
-  function setTransferStatus(text, tone) {
-    setStatusEl(els.transferStatus, text, tone);
+  var transferBusy = false;
+
+  function setTransferStatus(text, kind) {
+    if (!els.transferStatus) return;
+    els.transferStatus.textContent = typeof text === 'string' ? text : '';
+    els.transferStatus.className = kind ? 'status is-' + kind : 'status';
+  }
+
+  function syncTransferDisabled() {
+    var locked = baseDisabled || transferBusy || !bridgeReady();
+    if (els.transferExportPresetsBtn) els.transferExportPresetsBtn.disabled = locked || !spBridgeMethod('dataExport');
+    if (els.transferExportFullBtn) els.transferExportFullBtn.disabled = locked || !spBridgeMethod('dataExport');
+    if (els.transferImportBtn) els.transferImportBtn.disabled = locked || !spBridgeMethod('dataImport');
   }
 
   function handleDataExport(mode) {
-    if (baseDisabled) return;
+    if (baseDisabled || transferBusy) return;
     if (!bridgeReady() || !spBridgeMethod('dataExport')) {
       setTransferStatus('当前设置桥不支持导出功能。', 'warn');
+      syncTransferDisabled();
       return;
     }
+    transferBusy = true;
+    syncTransferDisabled();
     setTransferStatus(mode === 'full' ? '正在全盘导出，请选择保存位置…' : '正在导出设置预设，请选择保存位置…', 'pending');
-    Promise.resolve(window.hakimiSettings.dataExport({ mode: mode }))
+    Promise.resolve()
+      .then(function () {
+        return bridge.dataExport({ mode: mode });
+      })
       .then(function (res) {
         if (!res || res.canceled) {
           setTransferStatus('已取消导出。', '');
-          return;
+          return res;
         }
         if (res.ok) {
           var label = mode === 'full' ? '全盘迁移备份' : '设置预设';
           var extra = res.assetCount > 0 ? '（含 ' + res.assetCount + ' 个自定义素材）' : '';
           setTransferStatus('已成功导出' + label + '（共 ' + (res.fileCount || 0) + ' 项配置' + extra + '）：' + res.filePath, 'ok');
         } else {
-          setTransferStatus((res && res.message) || '导出失败，请重试。', 'error');
+          setTransferStatus((res && (res.message || res.error)) || '导出失败，请重试。', 'error');
         }
+        return res;
       })
-      .catch(function () {
-        setTransferStatus('导出过程中发生异常，请重试。', 'error');
+      .catch(function (err) {
+        setTransferStatus(formatAiError('导出失败：', '导出过程中发生异常，请重试。', err), 'error');
+      })
+      .then(function () {
+        transferBusy = false;
+        syncTransferDisabled();
       });
   }
 
   function handleDataImport() {
-    if (baseDisabled) return;
+    if (baseDisabled || transferBusy) return;
     if (!bridgeReady() || !spBridgeMethod('dataImport')) {
       setTransferStatus('当前设置桥不支持导入功能。', 'warn');
+      syncTransferDisabled();
       return;
     }
+    transferBusy = true;
+    syncTransferDisabled();
     setTransferStatus('请选择要导入的备份文件…', 'pending');
-    Promise.resolve(window.hakimiSettings.dataImport({}))
+    Promise.resolve()
+      .then(function () {
+        return bridge.dataImport({});
+      })
       .then(function (res) {
         if (!res || res.canceled) {
           setTransferStatus('已取消导入。', '');
-          return;
+          return res;
         }
         if (res.ok) {
           var label = res.mode === 'full' ? '全盘迁移备份' : '设置预设';
           var extra = res.restoredAssets > 0 ? '、' + res.restoredAssets + ' 个自定义素材' : '';
-          setTransferStatus('已成功导入' + label + '（恢复 ' + (res.restoredCount || 0) + ' 项配置' + extra + '）。建议重启桌宠以全面生效！', 'ok');
           if (res.state) applyState(res.state);
+          setTransferStatus('已成功导入' + label + '（恢复 ' + (res.restoredCount || 0) + ' 项配置' + extra + '），已立即热重载生效！', 'ok');
         } else {
-          setTransferStatus((res && res.message) || '导入失败，请确认文件未损坏。', 'error');
+          setTransferStatus((res && (res.message || res.error)) || '导入失败，请确认文件未损坏。', 'error');
         }
+        return res;
       })
-      .catch(function () {
-        setTransferStatus('导入过程中发生异常，请重试。', 'error');
+      .catch(function (err) {
+        setTransferStatus(formatAiError('导入失败：', '导入过程中发生异常，请重试。', err), 'error');
+      })
+      .then(function () {
+        transferBusy = false;
+        syncTransferDisabled();
       });
   }
 
@@ -4663,6 +4696,8 @@
       setStudyPlanStatus('未连接到桌宠主进程，学习计划设置暂时不可修改。', 'warn');
       setDndStatus('未连接到桌宠主进程，免打扰模式暂时不可修改。', 'warn');
       setStudyFolderStatus('未连接到桌宠主进程，学习专属文件夹暂时不可修改。', 'warn');
+      setTransferStatus('未连接到桌宠主进程，导入导出功能暂时不可用。', 'warn');
+      syncTransferDisabled();
       return;
     }
     renderScale(SCALE_DEFAULT);
@@ -4672,6 +4707,7 @@
     syncAlarmDisabled();
     syncStudyGuardDisabled();
     syncStudyPlanDisabled();
+    syncTransferDisabled();
     renderStudyArchive(studyArchiveState);
     renderDnd(dndState);
     syncStudyFolderDisabled();

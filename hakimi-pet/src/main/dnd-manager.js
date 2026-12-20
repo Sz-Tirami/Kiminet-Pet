@@ -656,12 +656,16 @@ function createDndManager(options) {
   // ---------------------------------------------------------------- 初始化 / 重启续接
 
   load();
-  (function resumeOnStartup() {
-    const nowMs = currentNow();
+  function resumeOnStartup(nowInput) {
+    const nowMs = currentNow(nowInput);
     if (state.active) {
       if (state.untilAt && state.untilAt > nowMs) {
-        // 仍在免打扰期内：续接隐藏与暂停（窗口可能尚未创建，回调内部自行兜底）
-        if (state.pausedStudyGuard && guardIsActive()) pauseStudyGuard();
+        // 仍在免打扰期内：续接隐藏与暂停（窗口创建前后均可安全重复调用）
+        if ((state.pausedStudyGuard || guardIsActive()) && guardIsActive()) {
+          state.pausedStudyGuard = true;
+          pauseStudyGuard();
+          save();
+        }
         hideWindows();
         scheduleTimer();
       } else {
@@ -682,16 +686,33 @@ function createDndManager(options) {
         }
       }
     } else if (state.queuedReminders.length && state.replaying) {
-      // 重启前正在回放：续接并重新推送当前这条（切 remind 态 + 响铃 + 气泡）
+      // 重启前正在回放（或启动早期已转入回放、待窗口创建后补投递）：续接并推送当前这条
       save();
+      showWindows();
       const payload = deliverCurrent(nowMs);
       emit('dnd-reminder', payload || {});
     }
-  })();
+    return getState(nowMs);
+  }
+
+  function reload(nowInput) {
+    clearTimer();
+    load();
+    if (!state.active) {
+      showWindows();
+    }
+    const next = resumeOnStartup(nowInput);
+    emit('dnd-reloaded', {});
+    return next;
+  }
+
+  resumeOnStartup();
   registerIpc();
 
   return {
     load,
+    reload,
+    resumeOnStartup,
     save,
     getState,
     isActive,

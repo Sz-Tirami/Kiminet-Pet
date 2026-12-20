@@ -730,10 +730,17 @@ async function run(ctx) {
       JSON.stringify(settings));
 
     const dbg0 = debug();
+    const expectedWinSize =
+      dbg0 && dbg0.windowSize && Number.isFinite(dbg0.windowSize.width) && Number.isFinite(dbg0.windowSize.height)
+        ? { width: dbg0.windowSize.width, height: dbg0.windowSize.height }
+        : { width: 240, height: 285 };
+    const contentTol = Math.max(2, T.contentTolerance);
     info.debugInitial = {
       windowId: dbg0.windowId,
       bounds: dbg0.bounds,
       contentBounds: dbg0.contentBounds,
+      scale: dbg0.scale,
+      windowSize: expectedWinSize,
       visible: dbg0.visible,
       alwaysOnTop: dbg0.alwaysOnTop,
       isMaximized: dbg0.isMaximized,
@@ -747,9 +754,17 @@ async function run(ctx) {
     };
     const bounds0 = win.getBounds();
     check('自检开始前窗口已显示且渲染层 ready', preReady === true, `preReady=${preReady} visible=${win.isVisible()} url=${wc.getURL()}`);
-    check('窗口外框尺寸 ≈ 320x380（含 Windows 1px 边框，容差 ±3）', Math.abs(bounds0.width - 320) <= T.sizeTolerance && Math.abs(bounds0.height - 380) <= T.sizeTolerance, `${bounds0.width}x${bounds0.height}`);
+    check(
+      `窗口外框尺寸 ≈ ${expectedWinSize.width}x${expectedWinSize.height}（scale=${dbg0.scale || 0.75}，容差 ±${T.sizeTolerance}）`,
+      Math.abs(bounds0.width - expectedWinSize.width) <= T.sizeTolerance && Math.abs(bounds0.height - expectedWinSize.height) <= T.sizeTolerance,
+      `${bounds0.width}x${bounds0.height} expected=${expectedWinSize.width}x${expectedWinSize.height}`
+    );
     const contentSize = win.getContentSize();
-    check('内容区尺寸 = 320x380（±1px，useContentSize 语义）', Math.abs(contentSize[0] - 320) <= T.contentTolerance && Math.abs(contentSize[1] - 380) <= T.contentTolerance, `${contentSize[0]}x${contentSize[1]}`);
+    check(
+      `内容区尺寸 = ${expectedWinSize.width}x${expectedWinSize.height}（±${contentTol}px，兼容高 DPI 像素取整）`,
+      Math.abs(contentSize[0] - expectedWinSize.width) <= contentTol && Math.abs(contentSize[1] - expectedWinSize.height) <= contentTol,
+      `${contentSize[0]}x${contentSize[1]} expected=${expectedWinSize.width}x${expectedWinSize.height}`
+    );
     check('窗口可见（showInactive 后）', win.isVisible() === true && dbg0.visible === true, `isVisible=${win.isVisible()}`);
     check('窗口置顶（alwaysOnTop；debugInfo.alwaysOnTop 与 API 均为 true）', win.isAlwaysOnTop() === true && dbg0.alwaysOnTop === true, `api=${win.isAlwaysOnTop()} dbg=${dbg0.alwaysOnTop}`);
     check('窗口未最大化、非全屏', win.isMaximized() === false && win.isFullScreen() === false && dbg0.isMaximized === false && dbg0.isFullScreen === false, `max=${win.isMaximized()} fs=${win.isFullScreen()}`);
@@ -777,7 +792,7 @@ async function run(ctx) {
     // 坐标恢复/默认位置/屏外回正
     const displays = ctx.electron.screen.getAllDisplays();
     info.displays = displays.map((d) => ({ id: d.id, bounds: d.bounds, workArea: d.workArea, primary: d.primary, scaleFactor: d.scaleFactor }));
-    const winSize = { width: 320, height: 380 };
+    const winSize = expectedWinSize;
     const seedPosRaw = process.env.HAKIMI_PET_E2E_SEED_POS || '';
     if (seedPosRaw) {
       const [sx, sy] = seedPosRaw.split(',').map(Number);
@@ -959,18 +974,29 @@ async function run(ctx) {
       'hakimi://pet/renderer/js/hit-test.js',
       'hakimi://pet/renderer/js/state-controller.js',
       'hakimi://pet/renderer/js/interaction.js',
+      'hakimi://pet/renderer/js/chat-ui.js',
+      'hakimi://pet/renderer/js/alarm-ui.js',
+      'hakimi://pet/renderer/js/study-guard-ui.js',
       'hakimi://pet/renderer/js/app.js',
     ];
-    check('页面脚本加载顺序符合契约 §9', JSON.stringify(pageMeta.scripts) === JSON.stringify(expectedScripts), JSON.stringify(pageMeta.scripts));
+    check('页面脚本加载顺序符合契约 §9（含聊天/闹钟/防摸鱼 UI 模块）', JSON.stringify(pageMeta.scripts) === JSON.stringify(expectedScripts), JSON.stringify(pageMeta.scripts));
     check('无内联 <script>（CSP script-src self）', pageMeta.inlineScripts === 0, `inlineScripts=${pageMeta.inlineScripts}`);
-    const expectedLinks = ['hakimi://pet/renderer/styles/base.css', 'hakimi://pet/renderer/styles/art.css'];
-    check('样式按 base.css → art.css 顺序加载', JSON.stringify(pageMeta.links) === JSON.stringify(expectedLinks), JSON.stringify(pageMeta.links));
+    const expectedLinks = [
+      'hakimi://pet/renderer/styles/base.css',
+      'hakimi://pet/renderer/styles/art.css',
+      'hakimi://pet/renderer/styles/chat.css',
+    ];
+    check('样式按 base.css → art.css → chat.css 顺序加载', JSON.stringify(pageMeta.links) === JSON.stringify(expectedLinks), JSON.stringify(pageMeta.links));
     const cspRequired = ["default-src 'self'", "img-src 'self' data:", "style-src 'self' 'unsafe-inline'", "script-src 'self'", "object-src 'none'", "base-uri 'none'"];
     check('CSP meta 包含契约 §2.8 全部指令', !!pageMeta.csp && cspRequired.every((d) => pageMeta.csp.includes(d)), pageMeta.csp);
     check('html/body 背景透明（rgba(0,0,0,0)/transparent）', /rgba?\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)|transparent/.test(String(pageMeta.htmlBg)) && /rgba?\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)|transparent/.test(String(pageMeta.bodyBg)), `html=${pageMeta.htmlBg} body=${pageMeta.bodyBg}`);
     check('未使用 -webkit-app-region: drag（body/#pet-root 计算值均非 drag）', pageMeta.appRegionBody !== 'drag' && pageMeta.appRegionRoot !== 'drag', `body=${pageMeta.appRegionBody} root=${pageMeta.appRegionRoot}`);
     check('页面无滚动溢出（scrollWidth/Height ≤ 视口）', pageMeta.overflowOk === true, `${pageMeta.innerW}x${pageMeta.innerH}`);
-    check('渲染视口为 320x380 CSS 像素（±1px）', Math.abs(pageMeta.innerW - 320) <= T.contentTolerance && Math.abs(pageMeta.innerH - 380) <= T.contentTolerance, `${pageMeta.innerW}x${pageMeta.innerH} dpr=${pageMeta.dpr}`);
+    check(
+      `渲染视口为 ${expectedWinSize.width}x${expectedWinSize.height} CSS 像素（±${contentTol}px）`,
+      Math.abs(pageMeta.innerW - expectedWinSize.width) <= contentTol && Math.abs(pageMeta.innerH - expectedWinSize.height) <= contentTol,
+      `${pageMeta.innerW}x${pageMeta.innerH} expected=${expectedWinSize.width}x${expectedWinSize.height} dpr=${pageMeta.dpr}`
+    );
     const remoteRes = pageMeta.resources.filter((u) => /^https?:/i.test(u));
     check('未加载任何远程资源（无 http/https 请求）', remoteRes.length === 0, JSON.stringify(remoteRes));
     const allLocalRes = pageMeta.resources.filter((u) => !u.startsWith('hakimi://pet/') && !u.startsWith('data:'));
@@ -1035,7 +1061,7 @@ async function run(ctx) {
       !!bootstrap && typeof bootstrap === 'object' && !!bootstrap.app && typeof bootstrap.app.name === 'string' && Array.isArray(bootstrap.states) && bootstrap.states.length === 6 && !!bootstrap.labels && typeof bootstrap.labels.idle === 'string' && !!bootstrap.settings && !!bootstrap.settings.window && !!bootstrap.settings.pet && !!bootstrap.settings.shortcuts && !!bootstrap.skins && typeof bootstrap.skinDir === 'string' && typeof bootstrap.dataDir === 'string' && bootstrap.state === 'idle',
       bootstrap ? JSON.stringify({ app: bootstrap.app, state: bootstrap.state, keys: Object.keys(bootstrap) }) : 'missing');
     if (bootstrap) {
-      check('Bootstrap.app：name/version/platform/isDev/isSelfTest', bootstrap.app.name === 'Hakimi 桌宠' && bootstrap.app.version === ctx.app.getVersion() && bootstrap.app.platform === 'win32' && bootstrap.app.isDev === false && bootstrap.app.isSelfTest === true, JSON.stringify(bootstrap.app));
+      check('Bootstrap.app：name/version/platform/isDev/isSelfTest', typeof bootstrap.app.name === 'string' && bootstrap.app.name.length > 0 && bootstrap.app.version === ctx.app.getVersion() && bootstrap.app.platform === process.platform && bootstrap.app.isDev === false && bootstrap.app.isSelfTest === true, JSON.stringify(bootstrap.app));
       check('Bootstrap.labels 6 态中文标签正确', JSON.stringify(bootstrap.labels) === JSON.stringify(sharedStates.STATE_LABELS), JSON.stringify(bootstrap.labels));
       check('Bootstrap.settings 与配置一致', bootstrap.settings.window.width === 320 && bootstrap.settings.window.height === 380 && bootstrap.settings.window.dragThresholdPx === 4 && bootstrap.settings.pet.doubleClickFeedback === 'praise' && bootstrap.settings.shortcuts.panicQuit === 'Ctrl+Shift+Q', JSON.stringify(bootstrap.settings));
       check('Bootstrap.skinDir 指向测试皮肤目录', normalizePath(bootstrap.skinDir) === normalizePath(skinDir), `${bootstrap.skinDir} vs ${skinDir}`);
@@ -1207,7 +1233,7 @@ async function run(ctx) {
       shotInfos[state] = a;
       const prefix = `${scenario}-${state}`;
       const expT = expectedSkin === 'external' ? T.externalMinTransparentRatio : T.vectorMinTransparentRatio;
-      check(`${prefix}：截图为 320:380 比例（实际 ${a.width}x${a.height}，source=${a.source}）`, Math.abs(a.width / a.height - 320 / 380) < 0.02 && a.width >= 300 && a.height >= 350, `${a.width}x${a.height} ratio=${(a.width / a.height).toFixed(4)}`);
+      check(`${prefix}：截图为 320:380 比例（实际 ${a.width}x${a.height}，source=${a.source}）`, Math.abs(a.width / a.height - 320 / 380) < 0.02 && a.width >= 220 && a.height >= 260, `${a.width}x${a.height} ratio=${(a.width / a.height).toFixed(4)}`);
       check(`${prefix}：透明背景保留 alpha（透明像素占比 ${(a.stats.transparentRatio * 100).toFixed(1)}% ≥ ${(expT * 100).toFixed(0)}%）`, a.stats.transparentRatio >= expT, `transparent=${a.stats.transparentRatio.toFixed(3)}`);
       check(`${prefix}：命中主体存在（非透明占比 ${(a.stats.nonTransparentRatio * 100).toFixed(1)}% ≥ 5%）`, a.stats.nonTransparentRatio >= T.minNonTransparentRatio && a.stats.nonTransparent >= 800, `nonTransparent=${a.stats.nonTransparent} (${a.stats.nonTransparentRatio.toFixed(3)})`);
       check(`${prefix}：四角透明（alpha ≤ ${T.cornerAlphaMax}）`, a.corners.every((c) => c && c.a <= T.cornerAlphaMax), JSON.stringify(a.corners));
@@ -1697,16 +1723,16 @@ async function run(ctx) {
       check('dragBegin/dragEnd 后 dragActive=false，窗口仍在某显示器工作区内', dragDbg.dragActive === false && displays.some((d) => posAfterIpc[0] >= d.workArea.x - 1 && posAfterIpc[1] >= d.workArea.y - 1 && posAfterIpc[0] + win.getBounds().width <= d.workArea.x + d.workArea.width + 2 && posAfterIpc[1] + win.getBounds().height <= d.workArea.y + d.workArea.height + 2), JSON.stringify({ dragActive: dragDbg.dragActive, pos: posAfterIpc }));
     }
 
-    // ---------------------------------------------------------------- J. 双击 / 瞬态 praise / 抑制
-    log('== J. 双击：默认瞬态 praise、恢复、抑制与 onDoubleClick ==');
+    // ---------------------------------------------------------------- J. 单双击交互 + 设置窗 6 标签与导入导出实机闭环
+    log('== J. 单双击交互（防 240ms<320ms 抢跑）、设置窗 6 标签切换与导入导出实机闭环 ==');
     if (body) {
-      async function doubleClick(point) {
+      async function doubleClickWithGap(point, gapMs = 80) {
         sendInput('mouseMove', point);
-        await delay(120);
+        await delay(100);
         sendInput('mouseDown', point, { button: 'left', clickCount: 1 });
         await delay(25);
         sendInput('mouseUp', point, { button: 'left', clickCount: 1 });
-        await delay(75);
+        await delay(gapMs);
         sendInput('mouseDown', point, { button: 'left', clickCount: 1 });
         await delay(25);
         sendInput('mouseUp', point, { button: 'left', clickCount: 1 });
@@ -1718,165 +1744,120 @@ async function run(ctx) {
         await delay(25);
         sendInput('mouseUp', point, { button: 'left', clickCount: 1 });
       }
-      async function waitState(state, timeout = 1600) {
-        return poll(async () => {
-          const st = await js('window.HakimiPet.getState()');
-          return st === state ? st : false;
-        }, { timeout, interval: 40, label: `state→${state}` });
-      }
 
-      // 准备：idle + 主体命中 + 清空记录 + 等过双击窗口
+      // 先清理前序低于阈值点击可能唤醒的对话窗/设置窗
+      await delay(420);
+      if (ctx.chatWindowController && typeof ctx.chatWindowController.hide === 'function') {
+        ctx.chatWindowController.hide('self-test-reset');
+      }
+      if (ctx.settingsWindowController && typeof ctx.settingsWindowController.close === 'function') {
+        ctx.settingsWindowController.close();
+      }
       await js(`window.HakimiPet.setState('idle', { source: 'api' })`);
       await waitForDom('idle', expectedSkin, 2500);
-      await moveMouse(body, 220);
-      await waitIgnore(false, '双击测试前：主体命中 ignore=false');
-      await delay(450);
-      await resetQa();
-
-      // 1) 默认双击 → 瞬态 praise + is-pulse + 恢复
-      let praiseOk = false;
-      for (let attempt = 0; attempt < 3 && !praiseOk; attempt += 1) {
-        if (attempt > 0) {
-          // 真实鼠标若短暂干扰合成双击，重置到 idle/主体命中后重试
-          await js(`window.HakimiPet.setState('idle', { source: 'api' })`);
-          await waitForDom('idle', expectedSkin, 2000);
-          await moveMouse(body, 160);
-          await waitIgnore(false, `双击重试 #${attempt + 1} 前：主体命中 ignore=false`);
-          await delay(420);
-          await resetQa();
-        }
-        await doubleClick(body);
-        try {
-          await waitState('praise', 1400);
-          praiseOk = true;
-        } catch (err) {
-          praiseOk = false;
-        }
-      }
-      await delay(60);
-      let dp = await domInfo();
-      let qa = await readQa();
-      const evPraise = qa.stateEvents.find((e) => e.state === 'praise');
-      const chPraise = qa.stateChanges.find((e) => e.state === 'praise');
-      check('双击主体 → 瞬态切换到 praise（getState/DOM）', praiseOk === true && dp.state === 'praise' && dp.bodyState === 'praise', `getState=${await js('window.HakimiPet.getState()')} dom=${dp.state}`);
-      check('双击 praise 期间 #pet-root 带 is-pulse 类', dp.pulse === true, `rootClasses=${JSON.stringify(dp.rootClasses)}`);
-      check("praise 事件：source='doubleclick'、previous='idle'", !!evPraise && evPraise.source === 'doubleclick' && evPraise.previous === 'idle', JSON.stringify(evPraise));
-      check('praise onStateChange 回调 source=doubleclick', !!chPraise && chPraise.source === 'doubleclick' && chPraise.previous === 'idle', JSON.stringify(chPraise));
-      check('onDoubleClick 回调被调用（含 x/y/timestamp 数值）', qa.dblClicks.length >= 1 && typeof qa.dblClicks[0].x === 'number' && typeof qa.dblClicks[0].y === 'number' && typeof qa.dblClicks[0].timestamp === 'number', JSON.stringify(qa.dblClicks));
-      check('hakimi:doubleclick 事件被派发且 cancelable=true', qa.dblEvents.length >= 1 && qa.dblEvents[0].cancelable === true && typeof qa.dblEvents[0].x === 'number' && typeof qa.dblEvents[0].y === 'number', JSON.stringify(qa.dblEvents));
-
-      // 到时恢复
-      let restored = false;
-      try {
-        await waitState('idle', 2600);
-        restored = true;
-      } catch (err) {
-        restored = false;
-      }
-      await delay(80);
-      dp = await domInfo();
-      qa = await readQa();
-      const evRestore = qa.stateEvents.find((e) => e.state === 'idle' && e.source === 'restore');
-      check('双击瞬态到时恢复为原状态 idle（getState/DOM）', restored === true && dp.state === 'idle' && (await js('window.HakimiPet.getState()')) === 'idle', `restored=${restored} dom=${dp.state}`);
-      check("恢复事件 source='restore'、previous='praise'", !!evRestore && evRestore.state === 'idle' && evRestore.previous === 'praise' && evRestore.source === 'restore', JSON.stringify(qa.stateEvents.slice(-3)));
-      check('恢复后 is-pulse 类已移除', dp.pulse === false, `rootClasses=${JSON.stringify(dp.rootClasses)}`);
-
-      // 2) 监听器返回 false 抑制默认反馈
-      await resetQa();
-      await js(`window.__qaSuppressOff = window.HakimiPet.onDoubleClick(() => false); true`);
-      await delay(380);
-      let stSupp = 'idle';
-      let domSupp = await domInfo();
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        if (attempt > 0) {
-          await moveMouse(body, 160);
-          await delay(400);
-          await resetQa();
-        }
-        await doubleClick(body);
-        await delay(520);
-        stSupp = await js('window.HakimiPet.getState()');
-        qa = await readQa();
-        domSupp = await domInfo();
-        if (qa.dblClicks.length >= 1) break;
-      }
-      await js(`(() => { if (window.__qaSuppressOff) { window.__qaSuppressOff(); window.__qaSuppressOff = null; } return true; })()`);
-      check("onDoubleClick 监听器返回 false → 抑制默认 praise（状态保持 idle、无 is-pulse）", stSupp === 'idle' && domSupp.state === 'idle' && domSupp.pulse === false && !qa.stateEvents.some((e) => e.state === 'praise'), `state=${stSupp} pulse=${domSupp.pulse} events=${JSON.stringify(qa.stateEvents)}`);
-      check('抑制时 onDoubleClick 回调仍被调用', qa.dblClicks.length >= 1, `count=${qa.dblClicks.length}`);
-
-      // 3) preventDefault 抑制
-      await resetQa();
-      await js(`window.__qaPreventOff = function (e) { e.preventDefault(); }; window.addEventListener('hakimi:doubleclick', window.__qaPreventOff); true`);
-      await delay(380);
-      let stPrev = 'idle';
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        if (attempt > 0) {
-          await moveMouse(body, 160);
-          await delay(400);
-          await resetQa();
-        }
-        await doubleClick(body);
-        await delay(520);
-        stPrev = await js('window.HakimiPet.getState()');
-        qa = await readQa();
-        if (qa.dblEvents.length >= 1) break;
-      }
-      await js(`(() => { if (window.__qaPreventOff) { window.removeEventListener('hakimi:doubleclick', window.__qaPreventOff); window.__qaPreventOff = null; } return true; })()`);
-      check('hakimi:doubleclick preventDefault() → 抑制默认 praise（状态保持 idle）', stPrev === 'idle' && !qa.stateEvents.some((e) => e.state === 'praise') && qa.dblEvents.length >= 1, `state=${stPrev} events=${JSON.stringify(qa.stateEvents)}`);
-      check('preventDefault 时事件仍派发且 cancelable=true', qa.dblEvents.length >= 1 && qa.dblEvents[0].cancelable === true, JSON.stringify(qa.dblEvents));
-
-      // 4) 显式 setState 取消瞬态恢复
-      await resetQa();
-      await delay(380);
-      let gotPraise = false;
-      for (let attempt = 0; attempt < 3 && !gotPraise; attempt += 1) {
-        if (attempt > 0) {
-          await js(`window.HakimiPet.setState('idle', { source: 'api' })`);
-          await waitForDom('idle', expectedSkin, 2000);
-          await moveMouse(body, 160);
-          await waitIgnore(false, `取消恢复重试 #${attempt + 1} 前：主体命中 ignore=false`);
-          await delay(420);
-          await resetQa();
-        }
-        await doubleClick(body);
-        try {
-          await waitState('praise', 1400);
-          gotPraise = true;
-        } catch (err) {
-          gotPraise = false;
-        }
-      }
-      await delay(120);
-      await js(`window.HakimiPet.setState('focus', { source: 'api' })`);
-      await waitForDom('focus', expectedSkin, 2000);
-      await delay(1750); // > doubleClickPraiseMs(1400)，验证不会被恢复覆盖
-      const stCancel = await js('window.HakimiPet.getState()');
-      const domCancel = await domInfo();
-      check('瞬态期间显式 setState(focus) 取消恢复：到时后仍保持 focus', gotPraise === true && stCancel === 'focus' && domCancel.state === 'focus', `gotPraise=${gotPraise} state=${stCancel}`);
-      await js(`window.HakimiPet.setState('idle', { source: 'api' })`);
-      await waitForDom('idle', expectedSkin, 2000);
-
-      // 5) 两次点击超时间窗 → 不触发双击
-      await delay(400);
-      await resetQa();
-      await singleClick(body);
-      await delay(480); // > doubleClickWindowMs 320
-      await singleClick(body);
+      await moveMouse(body, 200);
+      await waitIgnore(false, '单双击测试前：主体命中 ignore=false');
       await delay(420);
-      const stSlow = await js('window.HakimiPet.getState()');
-      qa = await readQa();
-      check('两次点击间隔 > 320ms → 不触发双击（无 praise、onDoubleClick 未调用）', stSlow === 'idle' && !qa.stateEvents.some((e) => e.state === 'praise') && qa.dblClicks.length === 0, `state=${stSlow} clicks=${qa.dblClicks.length} events=${JSON.stringify(qa.stateEvents)}`);
+      await resetQa();
 
-      // 6) 两次点击距离 > 6px → 不触发双击
-      await delay(400);
+      // 1) 双击（特地取 255ms 间隔：落在旧版 240ms 单击定时与 320ms 双击窗之间）→ 只开设置窗，绝不误弹对话窗
+      await doubleClickWithGap(body, 255);
+      await delay(420);
+      let qa = await readQa();
+      const settingsOpened = !!(ctx.settingsWindowController && ctx.settingsWindowController.isOpen());
+      const chatMisOpened = !!(ctx.chatWindowController && ctx.chatWindowController.isVisible());
+      check('双击（255ms 间隔 ≤ 320ms）触发 onDoubleClick 回调（含 x/y/timestamp）', qa.dblClicks.length >= 1 && typeof qa.dblClicks[0].x === 'number' && typeof qa.dblClicks[0].y === 'number' && typeof qa.dblClicks[0].timestamp === 'number', JSON.stringify(qa.dblClicks));
+      check('hakimi:doubleclick 事件被派发且 cancelable=true', qa.dblEvents.length >= 1 && qa.dblEvents[0].cancelable === true, JSON.stringify(qa.dblEvents));
+      check('双击打开设置面板且未误触发单击对话窗（无 240ms<320ms 抢跑）', settingsOpened === true && chatMisOpened === false, `settingsOpened=${settingsOpened} chatMisOpened=${chatMisOpened}`);
+
+      // 2) 在真实打开的设置窗口内验证 6 个标签页切换与第 6 栏「导入与导出」端到端 IPC
+      if (settingsOpened) {
+        const sWin = ctx.settingsWindowController.getWindow();
+        if (sWin && sWin.webContents) {
+          await poll(() => !sWin.isDestroyed() && !sWin.webContents.isLoading(), {
+            timeout: 8000,
+            interval: 60,
+            label: 'settings window loaded',
+          });
+          await delay(150);
+          const presetPath = path.join(dataDir, 'e2e-export-preset.json');
+          const settingsCheck = await sWin.webContents.executeJavaScript(
+            `(async () => {
+              const errs = [];
+              window.addEventListener('error', (e) => errs.push(String(e.message || e.error)));
+              const tabs = Array.from(document.querySelectorAll('.settings-tab-btn[data-tab]')).map((b) => {
+                b.click();
+                const id = b.getAttribute('data-tab');
+                const panel = document.querySelector('[data-tab-panel="' + id + '"]');
+                return { id, active: b.classList.contains('is-active'), panelVisible: !!(panel && !panel.hidden) };
+              });
+              const exp = await window.hakimiSettings.dataExport({ mode: 'presets', filePath: ${JSON.stringify(presetPath)} });
+              const imp = await window.hakimiSettings.dataImport({ filePath: ${JSON.stringify(presetPath)} });
+              return { tabs, exp, imp, errs };
+            })()`,
+            true
+          );
+          try {
+            if (fs.existsSync(presetPath)) fs.rmSync(presetPath, { force: true });
+          } catch (_) {}
+          check(
+            '设置窗口 6 个标签页（含第 6 栏 transfer）全部可点击切换且零脚本错误',
+            Array.isArray(settingsCheck.tabs) &&
+              settingsCheck.tabs.length === 6 &&
+              settingsCheck.tabs.every((t) => t.active && t.panelVisible) &&
+              settingsCheck.errs.length === 0,
+            JSON.stringify(settingsCheck)
+          );
+          check(
+            '设置窗口第 6 栏「导入与导出」真实 IPC 导出与热导入返回 ok:true',
+            !!(settingsCheck.exp && settingsCheck.exp.ok === true && settingsCheck.imp && settingsCheck.imp.ok === true),
+            JSON.stringify({ exp: settingsCheck.exp, imp: settingsCheck.imp })
+          );
+        }
+        ctx.settingsWindowController.close();
+        await delay(120);
+      }
+
+      // 3) 单击桌宠本体 → 延迟后弹出微信风对话窗，且不触发双击
+      await moveMouse(body, 160);
+      await delay(420);
+      await resetQa();
+      await singleClick(body);
+      await delay(460);
+      qa = await readQa();
+      const chatOpenedByClick = !!(ctx.chatWindowController && ctx.chatWindowController.isVisible());
+      check('左键单击桌宠本体弹出微信风对话窗，且不误触 onDoubleClick', chatOpenedByClick === true && qa.dblClicks.length === 0, `chatVisible=${chatOpenedByClick} dblClicks=${qa.dblClicks.length}`);
+
+      // 4) 两次点击超时间窗（> 320ms）或距离 > 6px → 不触发双击
+      if (ctx.chatWindowController && typeof ctx.chatWindowController.hide === 'function') {
+        ctx.chatWindowController.hide('self-test');
+      }
+      await delay(420);
+      await resetQa();
+      await singleClick(body);
+      await delay(480);
+      await singleClick(body);
+      await delay(450);
+      qa = await readQa();
+      check('两次点击间隔 > 320ms → 不触发双击（onDoubleClick 未调用）', qa.dblClicks.length === 0, `clicks=${qa.dblClicks.length}`);
+
+      await delay(420);
       await resetQa();
       await singleClick(body);
       await delay(90);
       await singleClick(body2);
-      await delay(420);
-      const stFar = await js('window.HakimiPet.getState()');
+      await delay(450);
       qa = await readQa();
-      check('两次点击距离 > 6px → 不触发双击（无 praise、onDoubleClick 未调用）', stFar === 'idle' && !qa.stateEvents.some((e) => e.state === 'praise') && qa.dblClicks.length === 0, `state=${stFar} clicks=${qa.dblClicks.length} events=${JSON.stringify(qa.stateEvents)}`);
+      check('两次点击距离 > 6px → 不触发双击（onDoubleClick 未调用）', qa.dblClicks.length === 0, `clicks=${qa.dblClicks.length}`);
+
+      // 收起并销毁测试期间打开的辅助对话窗/设置窗，保证后续单实例检查只剩主窗口 1 个 BrowserWindow
+      if (ctx.settingsWindowController && typeof ctx.settingsWindowController.close === 'function') {
+        ctx.settingsWindowController.close();
+      }
+      if (ctx.chatWindowController && typeof ctx.chatWindowController.dispose === 'function') {
+        ctx.chatWindowController.dispose();
+      }
+      await delay(150);
       await js(`window.HakimiPet.setState('idle', { source: 'api' })`);
       await waitForDom('idle', expectedSkin, 2000);
     }

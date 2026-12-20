@@ -21,7 +21,7 @@ const { embedExeIcon, isWindowsPeExe } = require('./embed-exe-icon.js');
 
 const EXE_SOURCE_NAME = 'electron.exe';
 const EXE_TARGET_NAME = '基米奈桌宠.exe';
-const PORTABLE_DIR_NAME = '基米奈桌宠-便携版';
+const PORTABLE_DIR_NAME = 'Kiminet Pet-windows_v1.1';
 const ZIP_FILE_NAME = 'Kiminet Pet-windows_v1.1.zip';
 const README_FILE_NAME = '使用说明.txt';
 
@@ -181,9 +181,17 @@ function buildPortablePackage(options = {}) {
     throw new Error(`未找到 Electron 可执行文件：${srcExe}（请先在 hakimi-pet 目录执行 npm install）`);
   }
 
-  // ---------- 1. 清理并重建输出目录（仅操作 outRoot 内的直接子目录） ----------
+  // ---------- 1. 清理并重建输出目录（同时自动清理旧版本遗留的非压缩便携目录） ----------
   log(`[1/6] 清理并重建输出目录：${portableDir}`);
   cleanRebuildDir(portableDir, outRoot);
+  for (const legacyDirName of ['基米奈桌宠-便携版', '基米奈桌宠-v1.1-便携版']) {
+    if (legacyDirName === portableDirName) continue;
+    const legacyDir = path.join(outRoot, legacyDirName);
+    if (fs.existsSync(legacyDir)) {
+      log(`  自动清理旧版残留目录：${legacyDir}`);
+      fs.rmSync(legacyDir, { recursive: true, force: true });
+    }
+  }
 
   // ---------- 2. 复制 Electron 运行时 ----------
   log(`[2/6] 复制 Electron 运行时（约 300MB，请稍候）...`);

@@ -10,6 +10,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { checkNoUndef } = require('../fixtures/no-undef-check.js');
+
 const APP_ROOT = path.resolve(__dirname, '../..');
 const WORKSPACE_ROOT = path.resolve(APP_ROOT, '..');
 const SRC = path.join(APP_ROOT, 'src');
@@ -55,6 +57,60 @@ test('package.json：主入口正确；依赖精简（electron 38.8.6 + 可选 k
   assert.ok(pkg.scripts['test:all'], '应有 test:all');
   assert.ok(!/cross-env/.test(JSON.stringify(pkg.scripts)), 'start:dev 不应依赖 cross-env');
   assert.ok(/--dev/.test(pkg.scripts['start:dev'] || ''), 'start:dev 应传 --dev');
+});
+
+test('全源码与构建脚本零未定义变量（no-undef 词法作用域门禁，拦截 win / app / setStatusEl 类崩溃）', () => {
+  // 1. 自检：确认扫描器能精准抓出历史发生过的三类典型未定义变量（含同文件兄弟函数重名遮蔽场景）
+  const simMain = checkNoUndef(
+    `function createCtrl(opts) {
+       const handlers = {
+         exportData: async () => {
+           await dialog.showSaveDialog(win || undefined);
+           return app.getVersion();
+         }
+       };
+       function open() { const win = 1; return win + handlers; }
+       return open;
+     }`,
+    { env: 'node', extraGlobals: ['dialog'] }
+  );
+  assert.deepEqual(
+    simMain.map((x) => x.name),
+    ['win', 'app'],
+    'no-undef 扫描器必须抓出未在当前作用域链声明的 win 与 app'
+  );
+  const simUi = checkNoUndef(
+    `(function () {
+       function setTransferStatus(el, text) { setStatusEl(el, text); }
+       window.__t = setTransferStatus;
+     })();`,
+    { env: 'browser' }
+  );
+  assert.deepEqual(simUi.map((x) => x.name), ['setStatusEl'], 'no-undef 扫描器必须抓出未声明辅助函数 setStatusEl');
+
+  // 2. 扫描 src/ 与 scripts/ 下全部 .js / .cjs 文件
+  const scriptFiles = listSourceFiles(path.join(APP_ROOT, 'scripts')).filter(
+    (f) => f.endsWith('.js') || f.endsWith('.cjs')
+  );
+  const jsSrcFiles = srcFiles.filter((f) => f.endsWith('.js') || f.endsWith('.cjs'));
+  const allTargets = [...jsSrcFiles, ...scriptFiles];
+  const offenders = [];
+
+  for (const fullPath of allTargets) {
+    const rel = path.relative(APP_ROOT, fullPath).split(path.sep).join('/');
+    const text = fs.readFileSync(fullPath, 'utf8');
+    const isRenderer = rel.startsWith('src/renderer/');
+    const isShared = rel.startsWith('src/shared/');
+    const isPreviewCjs = rel.endsWith('preview-art.cjs');
+    const undefs = checkNoUndef(text, {
+      env: isRenderer ? 'browser' : 'node',
+      extraGlobals: isShared || isPreviewCjs ? ['window', 'document', 'self'] : [],
+    });
+    for (const u of undefs) {
+      offenders.push(`${rel}:${u.line}:${u.col} 未定义标识符 "${u.name}"`);
+    }
+  }
+  assert.deepEqual(offenders, [], `发现未定义变量（会导致运行时 ReferenceError）：\n${offenders.join('\n')}`);
 });
 
 test('源码 require 仅限 electron / node 内置 / koffi / 相对路径（无多余第三方模块）', () => {

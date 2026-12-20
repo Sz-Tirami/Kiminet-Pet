@@ -297,9 +297,18 @@
    * 2) 调用 onDoubleClick 监听器（任一返回 false 或事件 preventDefault → 抑制默认反馈）；
    * 3) 否则按 settings.pet.doubleClickFeedback 执行：praise（瞬态 + is-pulse）/ bounce（is-pulse）/ none。
    */
-  // Task 5.2：左键单击弹出/切换对话窗（240ms 防抖区分双击；双击立即取消单击定时）
+  // Task 5.2：左键单击弹出/切换对话窗（动态读取 doubleClickWindowMs + 10ms 余量，杜绝 240ms < 320ms 双击抢跑误弹两窗）
   var SINGLE_CLICK_DELAY_MS = 240;
   var pendingSingleClickTimer = null;
+
+  function resolveSingleClickDelayMs() {
+    var petCfg = runtime.settings && runtime.settings.pet;
+    var dblWin =
+      petCfg && typeof petCfg.doubleClickWindowMs === 'number' && isFinite(petCfg.doubleClickWindowMs)
+        ? petCfg.doubleClickWindowMs
+        : DEFAULT_SETTINGS.pet.doubleClickWindowMs;
+    return Math.max(SINGLE_CLICK_DELAY_MS, dblWin + 10);
+  }
 
   function cancelPendingSingleClick() {
     if (pendingSingleClickTimer) {
@@ -333,13 +342,13 @@
     }
   }
 
-  /** 左键单击桌宠本体：延迟约 240ms 确认非双击后再弹出/切换对话窗（拖拽松手不会触发）。 */
+  /** 左键单击桌宠本体：等待超过双击窗口后再弹出/切换对话窗（拖拽松手与正常双击均不会误触）。 */
   function handleSingleClick() {
     cancelPendingSingleClick();
     pendingSingleClickTimer = setTimeout(function () {
       pendingSingleClickTimer = null;
       toggleChatWindowFromPet();
-    }, SINGLE_CLICK_DELAY_MS);
+    }, resolveSingleClickDelayMs());
   }
 
   function handleDoubleClick(x, y, timestamp) {
@@ -1147,6 +1156,49 @@
         });
       } catch (err) {
         warn('订阅主进程 Ping 失败', err);
+      }
+    }
+    if (typeof bridge.onStudyPlanEvent === 'function') {
+      try {
+        bridge.onStudyPlanEvent(function (payload) {
+          try {
+            if (!payload || typeof payload !== 'object') return;
+            var type = payload.type;
+            var text = typeof payload.bubbleText === 'string' ? payload.bubbleText.trim() : '';
+            if (
+              text &&
+              runtime.chatUI &&
+              typeof runtime.chatUI.showBubble === 'function' &&
+              (type === 'remind' || type === 'hiss' || (type === 'praise' && payload.via === 'ui'))
+            ) {
+              runtime.chatUI.showBubble(text);
+            }
+            if (
+              type === 'hiss' &&
+              payload.playSound &&
+              win.HakimiStudyGuardUI &&
+              typeof win.HakimiStudyGuardUI.playHissSound === 'function'
+            ) {
+              if (typeof bridge.getCustomAssetsState === 'function') {
+                Promise.resolve(bridge.getCustomAssetsState())
+                  .then(function (st) {
+                    var slot = st && st.slots && st.slots['sound:hiss'];
+                    var customUrl = slot && slot.customized && typeof slot.url === 'string' ? slot.url : '';
+                    win.HakimiStudyGuardUI.playHissSound(win, 1, customUrl);
+                  })
+                  .catch(function () {
+                    win.HakimiStudyGuardUI.playHissSound(win, 1, '');
+                  });
+              } else {
+                win.HakimiStudyGuardUI.playHissSound(win, 1, '');
+              }
+            }
+          } catch (err) {
+            warn('处理学习计划提醒事件失败', err);
+          }
+        });
+      } catch (err) {
+        warn('订阅学习计划提醒事件失败', err);
       }
     }
   }

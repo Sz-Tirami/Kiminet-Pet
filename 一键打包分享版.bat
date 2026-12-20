@@ -46,7 +46,7 @@ popd
 echo.
 if not "%BUILD_RC%"=="0" (
   echo [打包失败] 打包过程出错（退出码 %BUILD_RC%），请查看上方中文报错信息。
-  echo [打包失败] 常见原因：hakimi-pet 目录缺少 node_moduleselectron（请先执行 npm install）。
+  echo [打包失败] 常见原因：hakimi-pet 目录缺少 node_modules\electron（请先执行 npm install）。
   pause
   exit /b %BUILD_RC%
 )

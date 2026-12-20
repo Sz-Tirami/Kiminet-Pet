@@ -18,13 +18,11 @@ const path = require('path');
 const BACKUP_FORMAT = 'hakimi-pet-backup';
 const BACKUP_VERSION = 1;
 
-// 仅导出设置预设的白名单（绝不含密钥、人设、记忆本、本机路径、成就档案、自定义素材）
+// 仅导出设置预设的白名单（仅纯规则与外观开关；绝不含密钥、人设、记忆本、个人待办、私人闹钟、免打扰积压提醒、本机路径、成就档案、自定义素材）
 const PRESET_FILES = Object.freeze([
   'settings.json',
   'study-guard.json',
   'study-plan.json',
-  'alarms.json',
-  'dnd.json',
 ]);
 
 // 全盘导出的白名单（覆盖全部用户状态，便于换机/版本迁移）
@@ -83,6 +81,27 @@ function formatDateTag(now = new Date()) {
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
 }
 
+function sanitizePresetFileContent(name, data) {
+  if (!isPlainObject(data)) return null;
+  if (name === 'study-plan.json') {
+    // 预设模式绝不导出个人今日待办 tasks 与未来预约 scheduledFuture，仅保留超时阈值纯配置
+    const mins = Number(data.overdueMinutes);
+    return {
+      version: 1,
+      overdueMinutes: Number.isFinite(mins) ? Math.max(1, Math.min(180, Math.round(mins))) : 15,
+    };
+  }
+  if (name === 'study-guard.json') {
+    // 仅保留防摸鱼规则与词表，剔除可能存在的个人抓包统计计数
+    const out = {};
+    for (const key of ['version', 'mode', 'triggerSeconds', 'recheckSeconds', 'hissSound', 'blacklist', 'exemptKeywords', 'whitelist']) {
+      if (data[key] !== undefined) out[key] = data[key];
+    }
+    return out;
+  }
+  return data;
+}
+
 function buildExportPayload(dataDir, mode, options = {}) {
   const normalizedMode = mode === 'full' ? 'full' : 'presets';
   const fileList = normalizedMode === 'full' ? FULL_FILES : PRESET_FILES;
@@ -93,8 +112,11 @@ function buildExportPayload(dataDir, mode, options = {}) {
     const p = path.join(dataDir, name);
     const res = readJsonIfExists(p);
     if (res.exists && res.data !== null) {
-      files[name] = res.data;
-      includedCount += 1;
+      const cleaned = normalizedMode === 'presets' ? sanitizePresetFileContent(name, res.data) : res.data;
+      if (cleaned !== null) {
+        files[name] = cleaned;
+        includedCount += 1;
+      }
     }
   }
 
@@ -215,8 +237,22 @@ function importBackupFromFile(dataDir, sourceFilePath) {
   for (const [name, content] of Object.entries(parsed.files)) {
     if (!allowedSet.has(name)) continue;
     if (!isPlainObject(content) && !Array.isArray(content)) continue;
+    let toWrite = content;
+    if (check.mode === 'presets') {
+      const sanitized = sanitizePresetFileContent(name, content);
+      if (!sanitized) continue;
+      if (name === 'study-plan.json') {
+        // 导入朋友预设时保留本机已有今日待办与未来预约，仅更新 overdueMinutes 配置
+        const existing = readJsonIfExists(path.join(dataDir, name));
+        toWrite = isPlainObject(existing.data)
+          ? Object.assign({}, existing.data, { overdueMinutes: sanitized.overdueMinutes })
+          : sanitized;
+      } else {
+        toWrite = sanitized;
+      }
+    }
     try {
-      writeAtomicJson(path.join(dataDir, name), content);
+      writeAtomicJson(path.join(dataDir, name), toWrite);
       restoredFiles.push(name);
     } catch (err) {
       return {
@@ -231,16 +267,36 @@ function importBackupFromFile(dataDir, sourceFilePath) {
   if (check.mode === 'full' && isPlainObject(parsed.customAssets)) {
     const assetsDir = path.join(dataDir, 'custom-assets');
     fs.mkdirSync(assetsDir, { recursive: true });
+    const incomingNames = new Set();
     for (const [assetName, b64] of Object.entries(parsed.customAssets)) {
       if (!SAFE_ASSET_NAME_RE.test(assetName) || typeof b64 !== 'string' || !b64) continue;
       try {
         const buf = Buffer.from(b64, 'base64');
         if (buf.length > 0 && buf.length <= 12 * 1024 * 1024) {
           fs.writeFileSync(path.join(assetsDir, assetName), buf);
+          incomingNames.add(assetName);
           restoredAssets += 1;
         }
       } catch (_) {
         // ignore single asset error
+      }
+    }
+    // 清理目标目录里不在本次全盘备份中的残留旧自定义素材文件，防止旧素材幽灵残留
+    try {
+      for (const ent of fs.readdirSync(assetsDir, { withFileTypes: true })) {
+        if (ent.isFile() && SAFE_ASSET_NAME_RE.test(ent.name) && !incomingNames.has(ent.name)) {
+          fs.rmSync(path.join(assetsDir, ent.name), { force: true });
+        }
+      }
+    } catch (_) {
+      // ignore cleanup error
+    }
+    if (!Object.prototype.hasOwnProperty.call(parsed.files, 'custom-assets.json') && incomingNames.size === 0) {
+      try {
+        const staleCfg = path.join(dataDir, 'custom-assets.json');
+        if (fs.existsSync(staleCfg)) fs.rmSync(staleCfg, { force: true });
+      } catch (_) {
+        // ignore
       }
     }
   }

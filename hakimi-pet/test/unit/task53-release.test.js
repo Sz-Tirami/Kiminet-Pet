@@ -166,7 +166,215 @@ test('开源文档与隐私过滤清单（更新日志.md / README.md / .gitigno
     assert.ok(!/[Gg]:[\\/]+资料/.test(text), '文档严禁含开发机资料盘路径');
   }
 
-  for (const rule of ['hakimi-pet/data/*.json', 'hakimi-pet/data/custom-assets/', '打包分享版/', '备份-v1.0/', '工作流与交接本/', '参考图/', '*.zip']) {
+    for (const rule of ['hakimi-pet/data/*.json', 'hakimi-pet/data/custom-assets/', '打包分享版/', '备份-v1.0/', '工作流与交接本/', '参考图/', '*.zip']) {
     assert.ok(gitignore.includes(rule), `.gitignore 应包含 ${rule}`);
+  }
+});
+
+test('v1.1 补丁回归：预设导出严格剔除私人日程/闹钟/免打扰，且导入预设保留本机已有今日待办', () => {
+  const srcData = mkTmpDir('hakimi-preset-safe-src-');
+  const destData = mkTmpDir('hakimi-preset-safe-dst-');
+  const outDir = mkTmpDir('hakimi-preset-safe-out-');
+  try {
+    fs.writeFileSync(path.join(srcData, 'settings.json'), JSON.stringify({ petScale: 1.1, alwaysOnTop: true }));
+    fs.writeFileSync(path.join(srcData, 'study-guard.json'), JSON.stringify({ mode: 'blacklist', triggerSeconds: 15, todayFishCount: 99 }));
+    fs.writeFileSync(
+      path.join(srcData, 'study-plan.json'),
+      JSON.stringify({
+        active: true,
+        overdueMinutes: 25,
+        tasks: [{ id: 't1', title: '我的私密考研计划', status: 'pending' }],
+        scheduledFuture: [{ id: 'f1', title: '下周二私密面试', dateKey: '2026-12-29' }],
+      })
+    );
+    fs.writeFileSync(path.join(srcData, 'alarms.json'), JSON.stringify([{ id: 'a1', title: '吃药私密闹钟', triggerAt: 12345 }]));
+    fs.writeFileSync(
+      path.join(srcData, 'dnd.json'),
+      JSON.stringify({ active: true, untilAt: 9999999999999, queuedReminders: [{ message: '私密提醒原文' }] })
+    );
+
+    const presetFile = path.join(outDir, 'safe-presets.json');
+    const exp = dataTransfer.exportBackupToFile(srcData, presetFile, 'presets');
+    assert.equal(exp.ok, true);
+    const payload = JSON.parse(fs.readFileSync(presetFile, 'utf8'));
+    assert.equal(payload.files['alarms.json'], undefined, '预设导出严禁包含私人闹钟');
+    assert.equal(payload.files['dnd.json'], undefined, '预设导出严禁包含免打扰与积压提醒');
+    assert.equal(payload.files['study-guard.json'].todayFishCount, undefined, '预设导出应剔除个人摸鱼计数');
+    assert.deepEqual(payload.files['study-plan.json'], { version: 1, overdueMinutes: 25 }, '预设导出学习计划仅保留 overdueMinutes');
+
+    // 目标机器已有自己的今日任务，导入朋友预设只更新 overdueMinutes，绝不抹掉目标机器的待办
+    fs.writeFileSync(
+      path.join(destData, 'study-plan.json'),
+      JSON.stringify({ active: true, overdueMinutes: 10, tasks: [{ id: 'my-1', title: '朋友自己的高数', status: 'pending' }] })
+    );
+    const imp = dataTransfer.importBackupFromFile(destData, presetFile);
+    assert.equal(imp.ok, true);
+    const mergedPlan = JSON.parse(fs.readFileSync(path.join(destData, 'study-plan.json'), 'utf8'));
+    assert.equal(mergedPlan.overdueMinutes, 25);
+    assert.equal(mergedPlan.tasks.length, 1);
+    assert.equal(mergedPlan.tasks[0].title, '朋友自己的高数');
+  } finally {
+    fs.rmSync(srcData, { recursive: true, force: true });
+    fs.rmSync(destData, { recursive: true, force: true });
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test('v1.1 补丁回归：settings-window dataExport / dataImport 弹窗链路零 ReferenceError 且触发 onDataImported 热重载', async () => {
+  const { createSettingsWindowController, SETTINGS_IPC_CHANNELS } = require('../../src/main/settings-window.js');
+  const tmpData = mkTmpDir('hakimi-sw-transfer-');
+  const tmpOut = mkTmpDir('hakimi-sw-out-');
+  try {
+    fs.writeFileSync(path.join(tmpData, 'settings.json'), JSON.stringify({ alwaysOnTop: false }));
+    const exportTarget = path.join(tmpOut, 'dialog-export.json');
+    const handlers = new Map();
+    const fakeMainFrame = { id: 1 };
+    const fakeWc = {
+      mainFrame: fakeMainFrame,
+      isDestroyed: () => false,
+      on: () => {},
+      setWindowOpenHandler: () => {},
+    };
+    const fakeWin = {
+      webContents: fakeWc,
+      isDestroyed: () => false,
+      on: () => {},
+      loadURL: () => Promise.resolve(),
+      show: () => {},
+      focus: () => {},
+      close: () => {},
+    };
+    let saveDialogParentArg = 'uncalled';
+    let openDialogParentArg = 'uncalled';
+    let reloadCount = 0;
+
+    const ctrl = createSettingsWindowController({
+      app: { getVersion: () => '1.1.0', getPath: () => tmpData },
+      settingsStore: { paths: { dataDir: tmpData }, getSettings: () => ({ window: {}, pet: {}, shortcuts: {} }), getUserSettings: () => ({ alwaysOnTop: true, studyMode: false }) },
+      electron: {
+        ipcMain: {
+          handle: (ch, fn) => handlers.set(ch, fn),
+          removeHandler: (ch) => handlers.delete(ch),
+        },
+        BrowserWindow: function () {
+          return fakeWin;
+        },
+        dialog: {
+          showSaveDialog: async (parentWin) => {
+            saveDialogParentArg = parentWin;
+            return { canceled: false, filePath: exportTarget };
+          },
+          showOpenDialog: async (parentWin) => {
+            openDialogParentArg = parentWin;
+            return { canceled: false, filePaths: [exportTarget] };
+          },
+        },
+      },
+      onDataImported: async () => {
+        reloadCount += 1;
+      },
+    });
+
+    ctrl.open();
+    const authEv = { sender: fakeWc, senderFrame: fakeMainFrame };
+    const expRes = await handlers.get(SETTINGS_IPC_CHANNELS.dataExport)(authEv, { mode: 'full' });
+    assert.equal(expRes.ok, true, `dataExport 应成功，实际：${JSON.stringify(expRes)}`);
+    assert.equal(saveDialogParentArg, fakeWin, 'showSaveDialog 应拿到当前设置窗口实例而非抛 win is not defined');
+
+    const impRes = await handlers.get(SETTINGS_IPC_CHANNELS.dataImport)(authEv, {});
+    assert.equal(impRes.ok, true, `dataImport 应成功，实际：${JSON.stringify(impRes)}`);
+    assert.equal(openDialogParentArg, fakeWin, 'showOpenDialog 应拿到当前设置窗口实例');
+    assert.equal(reloadCount, 1, '导入成功后必须触发 onDataImported 热重载各内存 Store');
+    ctrl.dispose();
+  } finally {
+    fs.rmSync(tmpData, { recursive: true, force: true });
+    fs.rmSync(tmpOut, { recursive: true, force: true });
+  }
+});
+
+test('v1.1 补丁回归：学习计划桌面气泡文案、打卡 praise 自动回退 focus、跨天拖延小结与口语闹钟路由不重单', async () => {
+  const { createStudyPlan } = require('../../src/main/study-plan.js');
+  const { dispatchChatMessage } = require('../../src/main/chat-dispatch.js');
+  const { createAlarmManager } = require('../../src/main/alarm-manager.js');
+  const tmpData = mkTmpDir('hakimi-sp-fixes-');
+  try {
+    let nowMs = new Date(2026, 11, 19, 14, 0, 0, 0).getTime();
+    const petStates = [];
+    const events = [];
+    const studyLogs = [];
+    let studyModeCount = 0;
+
+    const sp = createStudyPlan({
+      dataDir: tmpData,
+      now: () => nowMs,
+      setInterval: () => ({ unref() {} }),
+      clearInterval: () => {},
+      praiseDurationMs: 40,
+      setPetState: (s) => petStates.push(s),
+      setStudyMode: (on) => {
+        if (on) studyModeCount += 1;
+      },
+      memoryStore: {
+        addRecentStudyLog: (text) => {
+          studyLogs.push(text);
+          return { ok: true };
+        },
+      },
+      onEvent: (ev) => events.push(ev),
+    });
+
+    // 1. 无截止时间的 AI 导入不应强开学习监督
+    await sp.extractPlanFromText('背单词', {
+      now: nowMs,
+      aiClient: { sendChatMessage: async () => ({ ok: true, content: '[{"title":"纯待办不限时"}]' }) },
+    });
+    assert.equal(studyModeCount, 0, '无截止时间的导入任务不应强开防摸鱼监督');
+
+    // 2. 有截止时间的任务：到点发 remind 气泡文案，打卡后切 praise 并在 40ms 后自动回退 focus
+    sp.addTask({ title: '高数第三章', deadlineAt: '15:00' }, nowMs);
+    sp.addTask({ title: '线代习题', deadlineAt: '16:00' }, nowMs);
+    nowMs = new Date(2026, 11, 19, 15, 1, 0, 0).getTime();
+    sp.tick(nowMs);
+    const remindEv = events.find((e) => e.type === 'remind');
+    assert.ok(remindEv && remindEv.bubbleText.includes('高数第三章'), '到点事件必须携带主桌宠傲娇催促气泡文案');
+
+    sp.handleMessage('高数第三章学完了', nowMs);
+    assert.equal(petStates[petStates.length - 1], 'praise');
+    await new Promise((r) => setTimeout(r, 90));
+    assert.equal(petStates[petStates.length - 1], 'focus', '尚有未完成任务时，praise 欢呼后必须自动回退 focus 而非永久卡死');
+
+    // 3. 跨天自动翻篇：未完成的「线代习题」与「纯待办不限时」在次日零点后自动记入短期记忆拖延小结并清空旧日清单
+    nowMs = new Date(2026, 11, 20, 8, 30, 0, 0).getTime();
+    sp.tick(nowMs);
+    assert.equal(sp.getState(nowMs).tasks.length, 0, '跨天后昨日残留任务应翻篇清空');
+    assert.ok(
+      studyLogs.some((l) => l.includes('拖延未完成') && l.includes('线代习题')),
+      `跨天未完成任务应自动记入短期记忆拖延小结，实际：${JSON.stringify(studyLogs)}`
+    );
+
+    // 4. 口语定闹钟「明天早上8点提醒我背单词」只建 1 个闹钟，不在 studyPlan.scheduledFuture 重复登记
+    const alarms = createAlarmManager({
+      dataDir: tmpData,
+      now: () => new Date(nowMs),
+      setInterval: () => ({ unref() {} }),
+      clearInterval: () => {},
+    });
+    const chatRes = await dispatchChatMessage(
+      {
+        studyPlan: sp,
+        alarmManager: alarms,
+        chatService: { sendMessage: async () => ({ ok: true, reply: 'AI普通回复' }) },
+        now: () => new Date(nowMs),
+      },
+      '明天早上8点提醒我背单词'
+    );
+    assert.equal(chatRes.ok, true);
+    assert.equal(alarms.listAlarms().length, 1, '应创建 1 个口语闹钟');
+    assert.equal(sp.getState(nowMs).scheduledFuture.length, 0, '不应同时在学习计划 scheduledFuture 建重复预约');
+
+    alarms.dispose();
+    sp.dispose();
+  } finally {
+    fs.rmSync(tmpData, { recursive: true, force: true });
   }
 });

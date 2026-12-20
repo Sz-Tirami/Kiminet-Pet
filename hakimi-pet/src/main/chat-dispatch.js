@@ -287,10 +287,34 @@ async function dispatchChatMessage(deps, payload) {
   }
 
   if (text && text.trim()) {
-    // Task 3.3：学习计划（建计划 / 打卡完成 / 商量延期）优先，纯本地 0 API 消耗
+    const trimmed = text.trim();
+    // 若是明确的口语定闹钟指令（不含建学习计划/打卡/延期语义，且本地闹钟解析器直接命中），优先建闹钟，
+    // 防止「明天早上8点提醒我背单词」被 studyPlan 先静默记一条 scheduledFuture 后又被 alarmManager 建重复闹钟。
+    const isExplicitPlanOrProgress =
+      /计划[:：]|学习模式|完成了?|做完了?|学完了?|搞定了?|背完了?|刷完了?|写完了?|看完了?|推迟|顺延|延后|延迟|再给我/.test(
+        trimmed
+      );
+    if (!isExplicitPlanOrProgress && typeof alarmParser.parseAlarmText === 'function') {
+      let directAlarm = null;
+      try {
+        directAlarm = alarmParser.parseAlarmText(trimmed, nowDate);
+      } catch (err) {
+        directAlarm = null;
+      }
+      if (directAlarm) {
+        try {
+          const alarmReply = await tryHandleAlarmMessage(d, text, nowFn);
+          if (alarmReply) return alarmReply;
+        } catch (err) {
+          // 闹钟链路异常绝不阻断后续流程
+        }
+      }
+    }
+
+    // Task 3.3：学习计划（建计划 / 打卡完成 / 商量延期 / 非闹钟类未来预约静默登记）优先，纯本地 0 API 消耗
     if (d.studyPlan && typeof d.studyPlan.handleMessage === 'function') {
       try {
-        const planRes = d.studyPlan.handleMessage(text.trim());
+        const planRes = d.studyPlan.handleMessage(trimmed);
         if (planRes && planRes.handled) {
           return {
             ok: true,
@@ -304,7 +328,7 @@ async function dispatchChatMessage(deps, payload) {
     }
     // Task 3.3：学习专属文件夹安全读写（仅在已开启时生效）
     try {
-      const folderRes = await handleStudyFolderIntent(d, text.trim(), nowDate, atIso);
+      const folderRes = await handleStudyFolderIntent(d, trimmed, nowDate, atIso);
       if (folderRes) return folderRes;
     } catch (err) {
       // 文件夹链路异常绝不阻断聊天
