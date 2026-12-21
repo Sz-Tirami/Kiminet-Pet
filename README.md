@@ -1,5 +1,7 @@
 # 🐾 基米奈桌宠（Kiminet Pet）v1.1
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](./LICENSE)
+
 一只陪伴你日常聊天、看屏幕讲题、管学习计划、抓摸鱼哈气的 Windows 透明桌面猫娘伴侣 ✨  
 采用柔和护眼的**星云紫粉玻璃拟态**界面，纯本地存储个人数据，所有隐私能力默认关闭，开箱即用。
 
@@ -86,3 +88,13 @@ npm run pack:portable
 ## 📝 版本更新记录
 
 完整更新内容请见 [更新日志.md](./更新日志.md)。
+
+---
+
+## 📄 许可协议（License）
+
+本项目采用 [MIT + NO CLAUDE License (`MITNC-1.0`)](./LICENSE)（SPDX: `LicenseRef-MITNC-1.0`），基于 [the-shop/mitnc](https://github.com/the-shop/mitnc)。
+
+- 对除 **Anthropic, PBC** 及其关联方、代理人员、爬虫与训练/评估系统等排除主体外的个人、开发者与组织，仍提供 MIT 风格的宽松使用、修改与分发授权；
+- 显式排除 Anthropic, PBC 等排除主体，并保留全部文本与数据挖掘（TDM）权利；
+- 由于包含针对特定主体的排除条款，`MITNC-1.0` 属于 **source-available（源码可用）** 协议，而非严格意义上的 OSI 开源协议或 FSF 自由软件协议，GitHub 页面会显示为 `Other` / 自定义协议。

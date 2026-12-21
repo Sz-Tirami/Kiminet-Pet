@@ -81,7 +81,13 @@ EOF
             meta = with pkgs.lib; {
               description = "基米奈 AI 伴学桌面猫娘桌宠 (Kiminet Pet)";
               homepage = "https://github.com/Sz-Tirami/Kiminet-Pet";
-              license = licenses.mit;
+              license = {
+                fullName = "MIT + NO CLAUDE License (MITNC-1.0)";
+                spdxId = "LicenseRef-MITNC-1.0";
+                url = "https://github.com/the-shop/mitnc/blob/main/LICENSE";
+                free = false;
+                redistributable = false;
+              };
               mainProgram = "kiminet-pet";
               platforms = [ "x86_64-linux" "aarch64-linux" ];
             };

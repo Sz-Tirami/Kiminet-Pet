@@ -4,7 +4,7 @@
   "private": true,
   "description": "基米奈桌宠 (Kiminet Pet) — Windows 10/11 & Linux 无边框全透明置顶桌面猫娘（Electron + 可选 koffi 轻量前台探针）",
   "main": "src/main/main.js",
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE",
   "config": {
     "electron_mirror": "https://npmmirror.com/mirrors/electron/"
   },
